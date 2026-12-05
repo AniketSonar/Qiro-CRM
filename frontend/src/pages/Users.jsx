@@ -56,7 +56,7 @@ function UserForm({ open, mode, user, roles, onClose }) {
             <Input type="password" name="password" required minLength={6} />
           </Field>
         )}
-        <Field label="Role" required>
+        <Field label="Role" required className="sm:col-span-2">
           <Select name="role" defaultValue={String(raw.role ?? roles[0]?.name ?? "").toUpperCase()}>
             {roles.map((role) => (
               <option key={role.id} value={role.name}>
@@ -64,9 +64,6 @@ function UserForm({ open, mode, user, roles, onClose }) {
               </option>
             ))}
           </Select>
-        </Field>
-        <Field label="Phone">
-          <Input name="phone" defaultValue={raw.phone ?? ""} />
         </Field>
       </div>
     </FormModal>

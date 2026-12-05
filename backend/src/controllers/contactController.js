@@ -26,16 +26,20 @@ const createContact = async (req, res) => {
             });
         }
 
-        // If owner is provided, verify user
-        if (owner_id) {
+        const finalOwnerId = req.user.role === "SALES_PERSON"
+            ? req.user.id
+            : (owner_id || req.user.id);
+
+        // Verify owner user
+        if (finalOwnerId) {
             const ownerCheck = await pool.query(
                 `SELECT u.id
                  FROM users u
                  JOIN roles r ON u.role_id = r.id
                  WHERE u.id = $1
                  AND u.status = 'ACTIVE'
-                 AND r.name IN ('SALES_PERSON', 'SALES_MANAGER')`,
-                [owner_id]
+                 AND r.name IN ('ADMIN', 'SALES_PERSON', 'SALES_MANAGER')`,
+                [finalOwnerId]
             );
 
             if (ownerCheck.rows.length === 0) {
@@ -78,7 +82,7 @@ const createContact = async (req, res) => {
                 state?.trim() || null,
                 country?.trim() || null,
                 notes?.trim() || null,
-                owner_id || null
+                finalOwnerId
             ]
         );
 
@@ -114,7 +118,7 @@ const getContacts = async (req, res) => {
         const pageNumber = Math.max(parseInt(page) || 1, 1);
         const limitNumber = Math.min(
             Math.max(parseInt(limit) || 10, 1),
-            100
+            250
         );
 
         const offset = (pageNumber - 1) * limitNumber;
@@ -297,15 +301,11 @@ const updateContact = async (req, res) => {
         }
 
         if (req.user.role === "SALES_PERSON") {
-            const accessCheck = await pool.query(
-                `SELECT id
-                 FROM contacts
-                 WHERE id = $1
-                 AND owner_id = $2`,
-                [id, req.user.id]
-            );
-
-            if (accessCheck.rows.length === 0) {
+            const existsCheck = await pool.query(`SELECT id, owner_id FROM contacts WHERE id = $1`, [id]);
+            if (existsCheck.rows.length === 0) {
+                return res.status(404).json({ success: false, message: "Contact not found" });
+            }
+            if (Number(existsCheck.rows[0].owner_id) !== Number(req.user.id)) {
                 return res.status(403).json({
                     success: false,
                     message: "You can only update contacts assigned to you"
@@ -429,7 +429,7 @@ const assignContact = async (req, res) => {
              JOIN roles r ON u.role_id = r.id
              WHERE u.id = $1
              AND u.status = 'ACTIVE'
-             AND r.name IN ('SALES_PERSON', 'SALES_MANAGER')`,
+             AND r.name IN ('ADMIN', 'SALES_PERSON', 'SALES_MANAGER')`,
             [owner_id]
         );
 

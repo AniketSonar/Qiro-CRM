@@ -247,9 +247,9 @@ const getPerformanceReport = async (req, res) => {
                     WHERE UPPER(d.stage) = 'CLOSED_LOST'
                 ) AS lost_deals,
 
-                COUNT(DISTINCT s.id) AS total_sales,
+                (SELECT COUNT(*) FROM sales s WHERE s.assigned_to = u.id) AS total_sales,
 
-                COALESCE(SUM(s.final_amount), 0) AS total_revenue
+                COALESCE((SELECT SUM(s.final_amount) FROM sales s WHERE s.assigned_to = u.id), 0) AS total_revenue
 
             FROM users u
 
@@ -261,9 +261,6 @@ const getPerformanceReport = async (req, res) => {
 
             LEFT JOIN deals d
                 ON d.assigned_to = u.id
-
-            LEFT JOIN sales s
-                ON s.assigned_to = u.id
 
                         WHERE r.name = 'SALES_PERSON'
                             AND UPPER(u.status) = 'ACTIVE'

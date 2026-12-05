@@ -174,8 +174,9 @@ const createSale = async (req, res) => {
             });
         }
 
-        const finalAssignedTo =
-            assigned_to || req.user.id;
+        const finalAssignedTo = req.user.role === "SALES_PERSON"
+            ? req.user.id
+            : (assigned_to || req.user.id);
 
         await client.query("BEGIN");
 
@@ -459,7 +460,7 @@ const getSales = async (req, res) => {
         const limitNumber =
             Math.min(
                 Math.max(parseInt(limit) || 10, 1),
-                100
+                250
             );
 
         const offset =
@@ -1038,7 +1039,7 @@ const updateSale = async (req, res) => {
                     payment.amountPaid,
                     payment.balanceDue,
                     newPaymentMethod,
-                    notes !== undefined
+                    typeof notes === "string"
                         ? notes.trim()
                         : null,
                     newGstMode,
@@ -1119,7 +1120,10 @@ const convertQuotationToInvoice = async (req, res) => {
         await client.query("BEGIN");
 
         const qRes = await client.query(
-            `SELECT * FROM quotations WHERE id = $1 FOR UPDATE`,
+            `SELECT q.*, l.assigned_to AS lead_assigned_to
+             FROM quotations q
+             LEFT JOIN leads l ON q.lead_id = l.id
+             WHERE q.id = $1 FOR UPDATE OF q`,
             [quotationId]
         );
 
@@ -1129,6 +1133,17 @@ const convertQuotationToInvoice = async (req, res) => {
         }
 
         const quotation = qRes.rows[0];
+        if (
+            req.user.role === "SALES_PERSON" &&
+            Number(quotation.assigned_to) !== Number(req.user.id) &&
+            Number(quotation.lead_assigned_to) !== Number(req.user.id)
+        ) {
+            await client.query("ROLLBACK");
+            return res.status(403).json({
+                success: false,
+                message: "You can only convert your assigned quotations"
+            });
+        }
 
         if (String(quotation.status || "").toUpperCase() !== "ACCEPTED") {
             await client.query("ROLLBACK");
@@ -1168,8 +1183,8 @@ const convertQuotationToInvoice = async (req, res) => {
 
                 const dealInsert = await client.query(
                     `INSERT INTO deals (
-                        lead_id, contact_id, assigned_to, title, description, amount, stage, probability, expected_close_date
-                    ) VALUES ($1,$2,$3,$4,$5,$6,'CLOSED_WON',100,NOW())
+                        lead_id, contact_id, assigned_to, title, description, amount, stage, status, probability, expected_close_date, actual_close_date
+                    ) VALUES ($1,$2,$3,$4,$5,$6,'CLOSED_WON','WON',100,NOW(),NOW())
                     RETURNING *`,
                     [
                         quotation.lead_id,
@@ -1211,11 +1226,21 @@ const convertQuotationToInvoice = async (req, res) => {
             gstRate
         );
 
-        // Keep the linked deal value aligned with the invoice total, including GST.
-        await client.query(
-            `UPDATE deals SET amount = $1, updated_at = NOW() WHERE id = $2`,
-            [breakdown.grand_total, customer.deal_id]
-        );
+        let linkedDealId = customer.deal_id;
+        if (linkedDealId) {
+            const existingSaleForDeal = await client.query(
+                `SELECT id FROM sales WHERE deal_id = $1 LIMIT 1`,
+                [linkedDealId]
+            );
+            if (existingSaleForDeal.rows.length > 0) {
+                linkedDealId = null;
+            } else {
+                await client.query(
+                    `UPDATE deals SET amount = $1, updated_at = NOW() WHERE id = $2`,
+                    [breakdown.grand_total, linkedDealId]
+                );
+            }
+        }
         await client.query(
             `UPDATE leads SET amount = $1, updated_at = NOW() WHERE id = $2`,
             [breakdown.grand_total, quotation.lead_id]
@@ -1247,7 +1272,7 @@ const convertQuotationToInvoice = async (req, res) => {
             ) RETURNING *`,
             [
                 customer.id,
-                customer.deal_id,
+                linkedDealId,
                 quotation.assigned_to || req.user.id,
                 finalInvoiceNumber,
                 quotation.subject || quotation.product_service || quotation.quotation_type || "Invoice",

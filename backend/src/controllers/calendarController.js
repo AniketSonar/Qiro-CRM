@@ -10,8 +10,8 @@ const getCalendar = async (req, res) => {
         );
         const leaveParams = isAdmin ? [] : [req.user.id];
         const leaveConditions = isAdmin
-            ? "r.name = 'SALES_PERSON'"
-            : "l.user_id = $1 AND r.name = 'SALES_PERSON'";
+            ? "r.name IN ('SALES_PERSON', 'SALES_MANAGER')"
+            : "l.user_id = $1 AND r.name IN ('SALES_PERSON', 'SALES_MANAGER')";
         const leaves = await pool.query(
                 `SELECT l.id, l.user_id, to_char(l.start_date::date, 'YYYY-MM-DD') AS start_date,
                     to_char(l.end_date::date, 'YYYY-MM-DD') AS end_date, l.leave_type,

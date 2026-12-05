@@ -325,8 +325,11 @@ const updateSalaryProfile = async (req, res) => {
         }
 
         const now = new Date();
-        const month = target_month || (now.getMonth() + 1);
-        const year = target_year || now.getFullYear();
+        const inputMonth = Number(target_month);
+        const month = Number.isInteger(inputMonth) && inputMonth >= 1 && inputMonth <= 12
+            ? inputMonth - 1
+            : (Number.isInteger(inputMonth) && inputMonth >= 0 && inputMonth <= 11 ? inputMonth : now.getMonth());
+        const year = Number(target_year) || now.getFullYear();
 
         const userCheck = await pool.query(`SELECT id, name FROM users WHERE id = $1`, [targetUserId]);
         if (userCheck.rows.length === 0) {
@@ -462,7 +465,7 @@ const getSalary = async (req, res) => {
     try {
         const user = await getUser(req.params.userId);
         if (!user) return res.status(404).json({ success: false, message: "User not found" });
-        if (user.role !== "SALES_PERSON") return res.status(400).json({ success: false, message: "Selected user is not a sales person" });
+        if (user.role !== "SALES_PERSON" && user.role !== "SALES_MANAGER") return res.status(400).json({ success: false, message: "Selected user is not a sales team member" });
         if (!canAccessUser(req, req.params.userId)) return res.status(403).json({ success: false, message: "You can only view your own salary" });
         const data = await getSalaryData(req.params.userId, req.query.month ?? new Date().getMonth(), req.query.year ?? new Date().getFullYear());
         const records = await pool.query(
@@ -482,7 +485,7 @@ const getLeaves = async (req, res) => {
     try {
         const user = await getUser(req.params.userId);
         if (!user) return res.status(404).json({ success: false, message: "User not found" });
-        if (user.role !== "SALES_PERSON") return res.status(400).json({ success: false, message: "Selected user is not a sales person" });
+        if (user.role !== "SALES_PERSON" && user.role !== "SALES_MANAGER") return res.status(400).json({ success: false, message: "Selected user is not a sales team member" });
         if (!canAccessUser(req, req.params.userId)) return res.status(403).json({ success: false, message: "You can only view your own leave" });
         const result = await pool.query(
                 `SELECT l.id, l.user_id, to_char(l.start_date::date, 'YYYY-MM-DD') AS start_date,
@@ -504,16 +507,22 @@ const createLeave = async (req, res) => {
     try {
         const user = await getUser(req.params.userId);
         if (!user) return res.status(404).json({ success: false, message: "User not found" });
-        if (user.role !== "SALES_PERSON") return res.status(400).json({ success: false, message: "Selected user is not a sales person" });
+        if (user.role !== "SALES_PERSON" && user.role !== "SALES_MANAGER") return res.status(400).json({ success: false, message: "Selected user is not a sales team member" });
         if (!canAccessUser(req, req.params.userId)) return res.status(403).json({ success: false, message: "You can only request leave for yourself" });
         const { startDate, endDate, leaveType, days, reason } = req.body || {};
-        if (!startDate || !endDate || !["PAID", "UNPAID"].includes(leaveType) || numeric(days) <= 0) {
+        const normalizedType = String(leaveType || "").toUpperCase();
+        if (!startDate || !endDate || !["PAID", "UNPAID"].includes(normalizedType) || numeric(days) <= 0) {
             return res.status(400).json({ success: false, message: "Start date, end date, leave type and days are required" });
+        }
+        const startKey = String(startDate).slice(0, 10);
+        const endKey = String(endDate).slice(0, 10);
+        if (endKey < startKey) {
+            return res.status(400).json({ success: false, message: "End date must be on or after start date" });
         }
         const result = await pool.query(
             `INSERT INTO employee_leaves (user_id, start_date, end_date, leave_type, days, reason)
              VALUES ($1, $2::date, $3::date, $4, $5, $6) RETURNING *`,
-            [req.params.userId, String(startDate).slice(0, 10), String(endDate).slice(0, 10), leaveType, numeric(days), reason?.trim() || null]
+            [req.params.userId, startKey, endKey, normalizedType, numeric(days), reason?.trim() || null]
         );
         return res.status(201).json({ success: true, data: { leave: result.rows[0] } });
     } catch (error) {
@@ -540,12 +549,18 @@ const updateLeaveStatus = async (req, res) => {
 
 const deleteLeave = async (req, res) => {
     try {
-        const result = await pool.query(
-            `DELETE FROM employee_leaves
-             WHERE id = $1 AND user_id = $2 AND status = 'PENDING'
-             RETURNING id`,
-            [req.params.leaveId, req.user.id]
-        );
+        const isAdmin = req.user.role === "ADMIN";
+        const result = isAdmin
+            ? await pool.query(
+                `DELETE FROM employee_leaves WHERE id = $1 AND status = 'PENDING' RETURNING id`,
+                [req.params.leaveId]
+            )
+            : await pool.query(
+                `DELETE FROM employee_leaves
+                 WHERE id = $1 AND user_id = $2 AND status = 'PENDING'
+                 RETURNING id`,
+                [req.params.leaveId, req.user.id]
+            );
         if (result.rows.length === 0) return res.status(404).json({ success: false, message: "Only your pending leave requests can be deleted" });
         return res.json({ success: true, message: "Leave request deleted" });
     } catch (error) {
@@ -558,14 +573,17 @@ const saveProfile = async (req, res) => {
     try {
         const user = await getUser(req.params.userId);
         if (!user) return res.status(404).json({ success: false, message: "User not found" });
-        if (user.role !== "SALES_PERSON") return res.status(400).json({ success: false, message: "Selected user is not a sales person" });
+        if (user.role !== "SALES_PERSON" && user.role !== "SALES_MANAGER") return res.status(400).json({ success: false, message: "Selected user is not a sales team member" });
         const body = req.body || {};
+        const now = new Date();
+        const targetMonth = Number.isInteger(Number(body.targetMonth)) ? Number(body.targetMonth) : now.getMonth();
+        const targetYear = Number.isInteger(Number(body.targetYear)) ? Number(body.targetYear) : now.getFullYear();
         const values = [
             req.params.userId, numeric(body.basicSalary), numeric(body.allowances), numeric(body.deductions),
             numeric(body.bonus), numeric(body.incentive), numeric(body.workingDays), numeric(body.presentDays),
             numeric(body.paidLeave), numeric(body.targetAmount),
             ["MONTHLY", "WEEKLY"].includes(String(body.targetPeriod).toUpperCase()) ? String(body.targetPeriod).toUpperCase() : "MONTHLY",
-            Number(body.targetMonth), Number(body.targetYear), body.targetWeekStart || null
+            targetMonth, targetYear, body.targetWeekStart || null
         ];
         const result = await pool.query(
             `INSERT INTO salary_profiles

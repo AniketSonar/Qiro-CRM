@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Building2, Globe, Mail, Phone, Plus, User2 } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
 import { StatCard } from "../components/crm/ui-bits";
@@ -16,6 +16,7 @@ import {
 import { currency } from "../lib/crm-data";
 import { BulkBar, SelectTd, SelectTh, useSelection } from "../components/crm/bulk";
 import { crud, useCustomers, useLookups } from "../lib/crm-store";
+import { useAuth } from "../lib/auth";
 
 const STATUSES = ["ACTIVE", "INACTIVE"];
 const TYPES = ["INDIVIDUAL", "BUSINESS"];
@@ -101,9 +102,6 @@ function CustomerForm({ open, customer, onClose }) {
             ))}
           </Select>
         </Field>
-        <Field label="Industry / segment">
-          <Input name="industry" defaultValue={raw.industry ?? ""} />
-        </Field>
         <Field label="Notes" className="sm:col-span-2">
           <Textarea name="notes" defaultValue={raw.notes ?? ""} />
         </Field>
@@ -143,6 +141,8 @@ function InlineCustomerInfo({ customer }) {
 }
 
 export default function Customers() {
+  const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const { data: customers, loading } = useCustomers();
   const { dealRows, users } = useLookups();
   const [convert, setConvert] = useState(false);
@@ -173,7 +173,7 @@ export default function Customers() {
   return (
     <AppShell
       title="Convert customers"
-      subtitle={`Step 4 · ${customers.length} accounts won`}
+      subtitle={`Step 6 · ${customers.length} accounts won`}
       actions={
         <>
           <GhostButton onClick={() => setQuery("")}>Clear search</GhostButton>
@@ -198,13 +198,15 @@ export default function Customers() {
 
       <SearchField value={query} onChange={setQuery} placeholder="Search accounts…" className="max-w-sm" />
 
-      <BulkBar
-        count={sel.selected.length}
-        users={assignable}
-        noun="account"
-        onAssign={bulkAssign}
-        onClear={sel.clear}
-      />
+      {isAdminOrManager ? (
+        <BulkBar
+          count={sel.selected.length}
+          users={assignable}
+          noun="account"
+          onAssign={bulkAssign}
+          onClear={sel.clear}
+        />
+      ) : null}
 
       <TableShell>
         <thead>
@@ -228,9 +230,8 @@ export default function Customers() {
             <EmptyRow colSpan={8} message={loading ? "Loading customers…" : "No customers yet"} />
           ) : (
             rows.map((c) => (
-              <>
+              <Fragment key={c.id}>
               <tr
-                key={c.id}
                 tabIndex={0}
                 onClick={() => setExpandedCustomer((current) => (current === c.id ? null : c.id))}
                 onKeyDown={(event) => {
@@ -279,7 +280,7 @@ export default function Customers() {
                   </td>
                 </tr>
               ) : null}
-              </>
+              </Fragment>
             ))
           )}
         </tbody>

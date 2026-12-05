@@ -46,7 +46,7 @@ router.put(
 router.delete(
     "/:id",
     authenticate,
-    authorize("ADMIN", "SALES_PERSON"),
+    authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"),
     deleteLead
 );
 

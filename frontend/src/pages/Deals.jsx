@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Building2, CalendarCheck2, Globe, Mail, Phone, Plus, User2 } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
 import {
@@ -25,18 +25,22 @@ import {
 import { currency } from "../lib/crm-data";
 import { BulkBar, SelectTd, SelectTh, useSelection } from "../components/crm/bulk";
 import { crud, personLabel, useDeals, useLeads, useLookups, titleCase } from "../lib/crm-store";
+import { useAuth } from "../lib/auth";
 
 const STAGES = ["QUALIFIED", "PROPOSAL", "DEMO", "NEGOTIATION", "CLOSED_WON", "CLOSED_LOST"];
 
 const pills = ["All deals", "Open", "Deal done", "Lost"];
 
-function DealForm({ open, mode, deal, lookups, onClose }) {
+function DealForm({ open, mode, deal, lookups, isAdminOrManager, onClose }) {
   const raw = deal?.raw ?? {};
   const { leadRows, contactRows, users } = lookups;
+  const [stage, setStage] = useState(raw.stage ?? "QUALIFIED");
 
   const submit = async (fd) => {
     const body = formValues(fd);
     if (!body.lead_id && !body.contact_id) throw new Error("Link the deal to a lead or a contact");
+    if (!body.title) throw new Error("Deal title is required");
+    if (body.stage === "CLOSED_LOST" && !body.lost_reason) throw new Error("Add a lost reason before closing as lost");
     ["lead_id", "contact_id", "assigned_to"].forEach((k) => {
       if (body[k]) body[k] = Number(body[k]);
     });
@@ -57,6 +61,9 @@ function DealForm({ open, mode, deal, lookups, onClose }) {
       onSubmit={submit}
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Deal title" required className="sm:col-span-2">
+          <Input name="title" required autoFocus defaultValue={raw.title ?? ""} placeholder="Annual SaaS subscription" />
+        </Field>
         <Field label="Linked lead">
           <Select name="lead_id" defaultValue={raw.lead_id ?? ""}>
             <option value="">None</option>
@@ -82,7 +89,7 @@ function DealForm({ open, mode, deal, lookups, onClose }) {
           <Input type="number" min="0" step="1" name="amount" required defaultValue={raw.amount ?? ""} />
         </Field>
         <Field label="Stage">
-          <Select name="stage" defaultValue={raw.stage ?? "QUALIFIED"}>
+          <Select name="stage" value={stage} onChange={(e) => setStage(e.target.value)}>
             {STAGES.map((s) => (
               <option key={s} value={s}>
                 {s.replace(/_/g, " ")}
@@ -90,6 +97,11 @@ function DealForm({ open, mode, deal, lookups, onClose }) {
             ))}
           </Select>
         </Field>
+        {stage === "CLOSED_LOST" ? (
+          <Field label="Lost reason" required className="sm:col-span-2">
+            <Textarea name="lost_reason" required defaultValue={raw.lost_reason ?? ""} placeholder="Budget, competitor, no response…" />
+          </Field>
+        ) : null}
         <Field label="Expected close">
           <Input
             type="date"
@@ -97,16 +109,18 @@ function DealForm({ open, mode, deal, lookups, onClose }) {
             defaultValue={toDateInput(raw.expected_close_date)}
           />
         </Field>
-        <Field label="Assigned to">
-          <Select name="assigned_to" defaultValue={raw.assigned_to ?? ""}>
-            <option value="">Me</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} · {u.role}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {isAdminOrManager ? (
+          <Field label="Assigned to">
+            <Select name="assigned_to" defaultValue={raw.assigned_to ?? ""}>
+              <option value="">Me</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} · {u.role}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <Field label="Description" className="sm:col-span-2">
           <Textarea name="description" defaultValue={raw.description ?? ""} />
         </Field>
@@ -147,6 +161,8 @@ function InlineLeadInfo({ deal, lead }) {
 }
 
 export default function Deals() {
+  const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const { data: deals, loading } = useDeals();
   const { data: leads } = useLeads();
   const lookups = useLookups();
@@ -228,13 +244,15 @@ export default function Deals() {
         />
       </div>
 
-      <BulkBar
-        count={sel.selected.length}
-        users={assignable}
-        noun="deal"
-        onAssign={bulkAssign}
-        onClear={sel.clear}
-      />
+      {isAdminOrManager ? (
+        <BulkBar
+          count={sel.selected.length}
+          users={assignable}
+          noun="deal"
+          onAssign={bulkAssign}
+          onClear={sel.clear}
+        />
+      ) : null}
 
       <TableShell>
         <thead>
@@ -258,9 +276,8 @@ export default function Deals() {
             <EmptyRow colSpan={8} message={loading ? "Loading deals…" : "No deals match this view"} />
           ) : (
             rows.map((d) => (
-              <>
+              <Fragment key={d.id}>
               <tr
-                key={d.id}
                 tabIndex={0}
                 onClick={() => setExpandedDeal((current) => (current === d.id ? null : d.id))}
                 onKeyDown={(event) => {
@@ -307,7 +324,7 @@ export default function Deals() {
                         d.stage === "Deal done"
                           ? { label: "Convert to customer", onSelect: () => setConvert(d) }
                           : null,
-                        { label: "Delete deal", danger: true, onSelect: () => setRemove(d) }
+                        isAdminOrManager ? { label: "Delete deal", danger: true, onSelect: () => setRemove(d) } : null
                       ]}
                     />
                   </div>
@@ -329,17 +346,19 @@ export default function Deals() {
                   </td>
                 </tr>
               ) : null}
-              </>
+              </Fragment>
             ))
           )}
         </tbody>
       </TableShell>
 
       <DealForm
+        key={`${form?.mode ?? "closed"}-${form?.deal?.id ?? "new"}-${Boolean(form)}`}
         open={Boolean(form)}
         mode={form?.mode}
         deal={form?.deal}
         lookups={lookups}
+        isAdminOrManager={isAdminOrManager}
         onClose={() => setForm(null)}
       />
       <ConfirmModal

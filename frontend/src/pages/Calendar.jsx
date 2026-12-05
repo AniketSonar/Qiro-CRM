@@ -117,8 +117,13 @@ export default function Calendar() {
   };
 
   const removeHoliday = async (id) => {
-    await api.del(`/calendar/holidays/${id}`);
-    await load();
+    try {
+      await api.del(`/calendar/holidays/${id}`);
+      setError(null);
+      await load();
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
   const updateLeaveStatus = async (leaveId, status) => {

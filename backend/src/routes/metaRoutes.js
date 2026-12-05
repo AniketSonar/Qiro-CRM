@@ -1,6 +1,8 @@
 const express = require("express");
 const crypto = require("crypto");
 const pool = require("../config/db");
+const authenticate = require("../middleware/authMiddleware");
+const authorize = require("../middleware/roleMiddleware");
 
 const router = express.Router();
 
@@ -164,8 +166,11 @@ const verifyMetaSignature = (req) => {
     const signature = req.headers["x-hub-signature-256"];
     const appSecret = process.env.META_APP_SECRET;
 
-    if (!appSecret || !signature) {
+    if (!appSecret) {
         return true;
+    }
+    if (!signature) {
+        return false;
     }
 
     try {
@@ -615,7 +620,7 @@ router.post("/leads", handleUnifiedCapture);
 /**
  * 6. Status Endpoint for diagnostics
  */
-router.get("/status", async (req, res) => {
+router.get("/status", authenticate, authorize("ADMIN"), async (req, res) => {
     try {
         const salespersons = await pool.query(`
             SELECT u.id, u.name, COUNT(l.id) AS active_leads
@@ -640,8 +645,7 @@ router.get("/status", async (req, res) => {
                 availableSalespersons: salespersons.rows
             },
             diagnostics: {
-                hasPageAccessToken: !!process.env.META_PAGE_ACCESS_TOKEN,
-                tokenPrefix: process.env.META_PAGE_ACCESS_TOKEN ? process.env.META_PAGE_ACCESS_TOKEN.substring(0, 10) + "..." : null
+                hasPageAccessToken: !!process.env.META_PAGE_ACCESS_TOKEN
             }
         });
     } catch (error) {

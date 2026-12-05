@@ -94,15 +94,32 @@ const createLead = async (req, res) => {
             }
         }
 
-        // Validate assigned user
-        if (assigned_to) {
+        const allowedStatuses = [
+            "NEW",
+            "CONTACTED",
+            "QUALIFIED",
+            "PROPOSAL",
+            "NEGOTIATION",
+            "CONVERTED",
+            "LOST"
+        ];
+        const normalizedStatus = (status || "NEW").toUpperCase();
+        if (!allowedStatuses.includes(normalizedStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid lead status"
+            });
+        }
+
+        // Validate assigned user (non-salesperson only; salesperson self-assigns)
+        if (String(req.user.role).toUpperCase() !== "SALES_PERSON" && assigned_to) {
             const userResult = await pool.query(
                 `SELECT u.id
                  FROM users u
                  JOIN roles r ON u.role_id = r.id
                  WHERE u.id = $1
                  AND u.status = 'ACTIVE'
-                 AND r.name IN ('SALES_PERSON', 'SALES_MANAGER')`,
+                 AND r.name IN ('ADMIN', 'SALES_PERSON', 'SALES_MANAGER')`,
                 [assigned_to]
             );
 
@@ -149,7 +166,7 @@ const createLead = async (req, res) => {
                     designation?.trim() || null,
                     leadAmount,
                     source_id || null,
-                    status || "NEW",
+                    normalizedStatus,
                     finalAssignedTo,
                     notes?.trim() || null
                 ]
@@ -184,7 +201,7 @@ const createLead = async (req, res) => {
                     website?.trim() || "No",
                     leadAmount,
                     source_id || null,
-                    status || "NEW",
+                    normalizedStatus,
                     finalAssignedTo,
                     notes?.trim() || null
                 ]
@@ -225,7 +242,7 @@ const getLeads = async (req, res) => {
         const pageNumber = Math.max(parseInt(page) || 1, 1);
         const limitNumber = Math.min(
             Math.max(parseInt(limit) || 10, 1),
-            100
+            250
         );
 
         const offset = (pageNumber - 1) * limitNumber;
@@ -474,8 +491,49 @@ const updateLead = async (req, res) => {
             designation,
             amount,
             source_id,
+            status,
+            assigned_to,
             notes
         } = req.body;
+
+        const allowedStatuses = [
+            "NEW",
+            "CONTACTED",
+            "QUALIFIED",
+            "PROPOSAL",
+            "NEGOTIATION",
+            "CONVERTED",
+            "LOST"
+        ];
+        const nextStatus = status ? status.toUpperCase() : null;
+        if (nextStatus && !allowedStatuses.includes(nextStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid lead status"
+            });
+        }
+
+        const isSalesPerson = String(req.user.role).toUpperCase() === "SALES_PERSON";
+        const nextAssignedTo = !isSalesPerson && assigned_to !== undefined
+            ? (assigned_to || null)
+            : undefined;
+        if (nextAssignedTo) {
+            const userResult = await pool.query(
+                `SELECT u.id
+                 FROM users u
+                 JOIN roles r ON u.role_id = r.id
+                 WHERE u.id = $1
+                 AND u.status = 'ACTIVE'
+                 AND r.name IN ('ADMIN', 'SALES_PERSON', 'SALES_MANAGER')`,
+                [nextAssignedTo]
+            );
+            if (userResult.rows.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid assigned user"
+                });
+            }
+        }
 
         const leadAmount = amount === undefined || amount === "" ? null : Number(amount);
         if (leadAmount !== null && (!Number.isFinite(leadAmount) || leadAmount < 0)) {
@@ -537,9 +595,11 @@ const updateLead = async (req, res) => {
                           designation = $8,
                                                     amount = $9,
                                                     source_id = $10,
-                                                    notes = $11,
+                                                    status = COALESCE($11, status),
+                                                    assigned_to = CASE WHEN $12::BOOLEAN THEN $13 ELSE assigned_to END,
+                                                    notes = $14,
                     updated_at = CURRENT_TIMESTAMP
-                                            WHERE id = $12
+                                            WHERE id = $15
                  RETURNING *`,
                 [
                     first_name.trim(),
@@ -552,6 +612,9 @@ const updateLead = async (req, res) => {
                     designation?.trim() || null,
                     leadAmount,
                     source_id || null,
+                    nextStatus,
+                    nextAssignedTo !== undefined,
+                    nextAssignedTo ?? null,
                     notes?.trim() || null,
                     id
                 ]
@@ -568,9 +631,11 @@ const updateLead = async (req, res) => {
                           website = $7,
                                                     amount = $8,
                                                     source_id = $9,
-                                                    notes = $10,
+                                                    status = COALESCE($10, status),
+                                                    assigned_to = CASE WHEN $11::BOOLEAN THEN $12 ELSE assigned_to END,
+                                                    notes = $13,
                     updated_at = CURRENT_TIMESTAMP
-                                            WHERE id = $11
+                                            WHERE id = $14
                  RETURNING *`,
                 [
                     first_name.trim(),
@@ -582,6 +647,9 @@ const updateLead = async (req, res) => {
                     website?.trim() || "No",
                     leadAmount,
                     source_id || null,
+                    nextStatus,
+                    nextAssignedTo !== undefined,
+                    nextAssignedTo ?? null,
                     notes?.trim() || null,
                     id
                 ]
@@ -643,6 +711,13 @@ const deleteLead = async (req, res) => {
 
     } catch (error) {
         console.error("Delete lead error:", error);
+
+        if (error.code === "23503") {
+            return res.status(409).json({
+                success: false,
+                message: "This lead cannot be deleted because it has related deals, quotations, or follow-ups."
+            });
+        }
 
         return res.status(500).json({
             success: false,
@@ -750,7 +825,7 @@ const assignLead = async (req, res) => {
              JOIN roles r ON u.role_id = r.id
              WHERE u.id = $1
              AND u.status = 'ACTIVE'
-             AND r.name IN ('SALES_PERSON', 'SALES_MANAGER')`,
+             AND r.name IN ('ADMIN', 'SALES_PERSON', 'SALES_MANAGER')`,
             [assigned_to]
         );
 

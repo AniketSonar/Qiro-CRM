@@ -41,10 +41,10 @@ router.put(
     updateSalaryProfile
 );
 
-router.get("/:userId", authenticate, authorize("ADMIN", "SALES_PERSON"), getSalary);
-router.get("/:userId/leaves", authenticate, authorize("ADMIN", "SALES_PERSON"), getLeaves);
-router.post("/:userId/leaves", authenticate, authorize("ADMIN", "SALES_PERSON"), createLeave);
-router.delete("/leaves/:leaveId", authenticate, authorize("SALES_PERSON"), deleteLeave);
+router.get("/:userId", authenticate, authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"), getSalary);
+router.get("/:userId/leaves", authenticate, authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"), getLeaves);
+router.post("/:userId/leaves", authenticate, authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"), createLeave);
+router.delete("/leaves/:leaveId", authenticate, authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"), deleteLeave);
 router.patch("/leaves/:leaveId/status", authenticate, authorize("ADMIN"), updateLeaveStatus);
 router.put("/:userId/profile", authenticate, authorize("ADMIN"), saveProfile);
 router.post("/:userId/records", authenticate, authorize("ADMIN"), createRecord);

@@ -34,7 +34,6 @@ process.on("unhandledRejection", (reason) => {
     console.error("Unhandled backend promise rejection:", reason);
 });
 
-app.use(cors());
 app.use(cors({
     origin: true,
     credentials: true

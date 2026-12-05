@@ -39,7 +39,10 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   }
 
   if (!res.ok) {
-    if (res.status === 401) clearSession();
+    if (res.status === 401 && auth) {
+      clearSession();
+      window.dispatchEvent(new Event("qiro:unauthorized"));
+    }
     const err = new Error(payload?.message || `Request failed (${res.status})`);
     err.status = res.status;
     throw err;
