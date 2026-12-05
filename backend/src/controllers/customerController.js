@@ -185,7 +185,7 @@ const getCustomers = async (req, res) => {
         const limitNumber =
             Math.min(
                 Math.max(parseInt(limit) || 10, 1),
-                100
+                250
             );
 
         const offset =
@@ -432,6 +432,7 @@ const updateCustomer = async (req, res) => {
         const {
             customer_type,
             status,
+            assigned_to,
             notes
         } = req.body || {};
 
@@ -491,6 +492,19 @@ const updateCustomer = async (req, res) => {
             });
         }
 
+        const nextAssignedTo = req.user.role !== "SALES_PERSON" && assigned_to ? assigned_to : null;
+        if (nextAssignedTo) {
+            const userCheck = await pool.query(
+                `SELECT u.id FROM users u JOIN roles r ON u.role_id = r.id
+                 WHERE u.id = $1 AND u.status = 'ACTIVE'
+                 AND r.name IN ('ADMIN', 'SALES_MANAGER', 'SALES_PERSON')`,
+                [nextAssignedTo]
+            );
+            if (userCheck.rows.length === 0) {
+                return res.status(400).json({ success: false, message: "Invalid assigned user" });
+            }
+        }
+
         const result = await pool.query(
             `
             UPDATE customers
@@ -504,10 +518,13 @@ const updateCustomer = async (req, res) => {
                 notes =
                     COALESCE($3, notes),
 
+                assigned_to =
+                    COALESCE($4, assigned_to),
+
                 updated_at =
                     CURRENT_TIMESTAMP
 
-            WHERE id = $4
+            WHERE id = $5
 
             RETURNING *
             `,
@@ -520,9 +537,11 @@ const updateCustomer = async (req, res) => {
                     ? status.toUpperCase()
                     : null,
 
-                notes !== undefined
+                typeof notes === "string"
                     ? notes.trim()
                     : null,
+
+                nextAssignedTo,
 
                 id
             ]

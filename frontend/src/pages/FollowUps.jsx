@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Building2, Phone, Mail, CalendarCheck2, Globe, MessageCircle, Plus, User2 } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
 import { Chip, StatCard, statusTone } from "../components/crm/ui-bits";
@@ -18,6 +18,7 @@ import {
 } from "../components/crm/form";
 import { BulkBar, SelectTd, SelectTh, useSelection } from "../components/crm/bulk";
 import { crud, personLabel, useFollowUps, useLookups } from "../lib/crm-store";
+import { useAuth } from "../lib/auth";
 
 const TYPES = ["CALL", "EMAIL", "WHATSAPP", "MEETING", "DEMO", "OTHER"];
 const pills = ["All", "Overdue", "Today", "Upcoming", "Done", "Cancelled"];
@@ -180,6 +181,8 @@ function InlineFollowUpInfo({ row, lead }) {
 }
 
 export default function FollowUps() {
+  const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const { data: followUps, loading } = useFollowUps();
   const lookups = useLookups();
   const [form, setForm] = useState(null);
@@ -242,13 +245,15 @@ export default function FollowUps() {
         />
       </div>
 
-      <BulkBar
-        count={sel.selected.length}
-        users={assignable}
-        noun="follow-up"
-        onAssign={bulkAssign}
-        onClear={sel.clear}
-      />
+      {isAdminOrManager ? (
+        <BulkBar
+          count={sel.selected.length}
+          users={assignable}
+          noun="follow-up"
+          onAssign={bulkAssign}
+          onClear={sel.clear}
+        />
+      ) : null}
 
       <TableShell>
         <thead>
@@ -275,9 +280,8 @@ export default function FollowUps() {
               const Icon = channelIcon[f.channel] ?? Phone;
               const closed = f.status === "Done" || f.status === "Cancelled";
               return (
-                <>
+                <Fragment key={f.id}>
                 <tr
-                  key={f.id}
                   tabIndex={0}
                   onClick={() => setExpandedFollowUp((current) => (current === f.id ? null : f.id))}
                   onKeyDown={(event) => {
@@ -331,7 +335,7 @@ export default function FollowUps() {
                     </td>
                   </tr>
                 ) : null}
-                </>
+                </Fragment>
               );
             })
           )}

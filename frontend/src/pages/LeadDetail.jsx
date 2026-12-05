@@ -57,6 +57,7 @@ import {
   useLookups
 } from "../lib/crm-store";
 import { QuotationBuilderModal } from "./Quotations";
+import { useAuth } from "../lib/auth";
 
 const LEAD_STATUSES = [
   "NEW",
@@ -416,7 +417,7 @@ function TouchCard({ row, onComplete, onCancel, onEdit }) {
 }
 
 
-function QuotationRecordCard({ quotation, onShare, onConvert, onDelete }) {
+function QuotationRecordCard({ quotation, canDelete, onShare, onConvert, onDelete }) {
   const [busy, setBusy] = useState(false);
   const [converting, setConverting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -495,9 +496,11 @@ function QuotationRecordCard({ quotation, onShare, onConvert, onDelete }) {
           <FileCheck className="size-4" />
           {converting ? "Accepting…" : quotation.status === "ACCEPTED" ? "Accepted" : "Mark as Accepted"}
         </GhostButton>
-        <GhostButton onClick={remove} disabled={deleting} className="text-destructive hover:text-destructive">
-          <Trash2 className="size-4" /> {deleting ? "Deleting…" : "Delete"}
-        </GhostButton>
+        {canDelete ? (
+          <GhostButton onClick={remove} disabled={deleting} className="text-destructive hover:text-destructive">
+            <Trash2 className="size-4" /> {deleting ? "Deleting…" : "Delete"}
+          </GhostButton>
+        ) : null}
       </div>
       {error ? <p className="mt-3 text-sm font-semibold text-destructive">{error}</p> : null}
     </div>
@@ -508,6 +511,8 @@ function QuotationRecordCard({ quotation, onShare, onConvert, onDelete }) {
 
 export default function LeadDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const { data: lead, loading, error } = useLeadRecord(id);
   const { data: touches } = useLeadFollowUps(id);
   const { data: deals } = useLeadDeals(id);
@@ -705,6 +710,7 @@ export default function LeadDetail() {
             <QuotationRecordCard
               key={quotation.id}
               quotation={quotation}
+              canDelete={isAdminOrManager}
               onShare={async (row) => {
                 await shareQuotationPdf(row);
               }}

@@ -45,6 +45,7 @@ const initSalarySchema = async () => {
         );
         ALTER TABLE salary_profiles ADD COLUMN IF NOT EXISTS target_period VARCHAR(10) NOT NULL DEFAULT 'MONTHLY';
         ALTER TABLE salary_profiles ADD COLUMN IF NOT EXISTS target_week_start DATE;
+        ALTER TABLE salary_profiles ADD COLUMN IF NOT EXISTS incentive_percent NUMERIC(5,2) NOT NULL DEFAULT 5;
         CREATE TABLE IF NOT EXISTS salary_records (
             id SERIAL PRIMARY KEY,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

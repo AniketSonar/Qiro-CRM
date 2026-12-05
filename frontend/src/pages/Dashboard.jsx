@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
-import { api } from "../lib/api";
+import { useMemo } from "react";
 import { useAuth } from "../lib/auth";
 import {
   Area,
@@ -17,7 +16,7 @@ import { ArrowRight, Phone, Mail, CalendarCheck2, StickyNote, GitBranch, Message
 import { AppShell } from "../components/crm/AppShell";
 import { Chip, Panel, StatCard, stageTone, statusTone, Avatar, initialsOf } from "../components/crm/ui-bits";
 import { currency } from "../lib/crm-data";
-import { useAgenda, useActivities, useDashboard } from "../lib/crm-store";
+import { useAgenda, useActivities, useDashboard, useMySalary } from "../lib/crm-store";
 const activityIcon = {
   Call: Phone,
   Email: Mail,
@@ -39,52 +38,14 @@ export default function Dashboard() {
   const { data: activities } = useActivities();
   const { agenda } = useAgenda();
   const isSalesPerson = String(user?.role ?? "").toUpperCase() === "SALES_PERSON";
-  const [salaryState, setSalaryState] = useState(null);
-  const [salaryLoading, setSalaryLoading] = useState(false);
-
-  useEffect(() => {
-    if (!isSalesPerson || !user?.id) {
-      setSalaryState(null);
-      return undefined;
-    }
-
-    let alive = true;
-    setSalaryLoading(true);
-
-    api
-      .get(`/salaries/${user.id}`)
-      .then((response) => {
-        if (!alive) return;
-        const data = response?.data ?? {};
-        const profile = data.profile ?? {};
-        const targetAmount = Number(data.targetAmount ?? profile.target_amount ?? 0);
-        const achievedSales = Number(data.achievedSales ?? 0);
-        const targetBonus = Number(data.targetBonus ?? 0);
-        const salaryBase = Number(profile.basic_salary ?? 0) + Number(profile.allowances ?? 0) + Number(profile.bonus ?? 0) + Number(profile.incentive ?? 0) + targetBonus - Number(profile.deductions ?? 0);
-        setSalaryState({
-          targetAmount,
-          achievedSales,
-          targetBonus,
-          netSalary: Math.max(0, salaryBase)
-        });
-      })
-      .catch(() => {
-        if (!alive) return;
-        setSalaryState(null);
-      })
-      .finally(() => {
-        if (alive) setSalaryLoading(false);
-      });
-
-    return () => {
-      alive = false;
-    };
-  }, [isSalesPerson, user?.id]);
+  const { data: mySalary, loading: salaryLoading } = useMySalary();
 
   const salesKpis = useMemo(() => {
-    if (!isSalesPerson || !salaryState) return [];
-    const targetAmount = salaryState.targetAmount || 0;
-    const achievedSales = salaryState.achievedSales || 0;
+    if (!isSalesPerson || !mySalary) return [];
+    const targetAmount = Number(mySalary.target?.targetAmount ?? 0);
+    const achievedSales = Number(mySalary.target?.achievedSales ?? 0);
+    const earnedBonus = Number(mySalary.target?.earnedBonus ?? 0);
+    const netSalary = Number(mySalary.totalProjectedPayout ?? mySalary.salary?.netBaseSalary ?? 0);
     const targetProgress = targetAmount > 0 ? Math.min(100, Math.round((achievedSales / targetAmount) * 100)) : 0;
 
     return [
@@ -97,13 +58,13 @@ export default function Dashboard() {
       },
       {
         label: "Current salary",
-        value: currency(salaryState.netSalary),
-        delta: salaryState.targetBonus > 0 ? `+${currency(salaryState.targetBonus)} bonus` : "No target bonus",
+        value: currency(netSalary),
+        delta: earnedBonus > 0 ? `+${currency(earnedBonus)} bonus` : "No target bonus",
         trend: "up",
         hint: `${targetProgress}% target progress`
       }
     ];
-  }, [isSalesPerson, salaryState]);
+  }, [isSalesPerson, mySalary]);
 
   const maxSource = Math.max(...sourceSplit.map((s) => s.value));
   const topStageCount = stageFunnel[0]?.count ?? 1;
@@ -200,7 +161,7 @@ export default function Dashboard() {
 
         <Panel title="Today's agenda" description="Your committed blocks">
           <ol className="space-y-3">
-            {agenda.map((item) => <li key={item.time} className="flex gap-3">
+            {agenda.map((item, idx) => <li key={`${item.time}-${idx}`} className="flex gap-3">
                 <span className="numeric w-12 pt-1 text-xs font-bold text-muted-foreground">
                   {item.time}
                 </span>

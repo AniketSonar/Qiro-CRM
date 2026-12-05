@@ -131,7 +131,9 @@ const createDeal = async (req, res) => {
             }
         }
 
-        const finalAssignedTo = assigned_to || req.user.id;
+        const finalAssignedTo = req.user.role === "SALES_PERSON"
+            ? req.user.id
+            : (assigned_to || req.user.id);
 
         // Validate assigned user
         const userCheck = await pool.query(
@@ -223,7 +225,7 @@ const getDeals = async (req, res) => {
 
         const limitNumber = Math.min(
             Math.max(parseInt(limit) || 10, 1),
-            100
+            250
         );
 
         const offset = (pageNumber - 1) * limitNumber;
@@ -448,6 +450,7 @@ const updateDeal = async (req, res) => {
             description,
             amount,
             stage,
+            assigned_to,
             expected_close_date
         } = req.body || {};
 
@@ -515,6 +518,19 @@ const updateDeal = async (req, res) => {
                 req.body.lost_reason.trim();
         }
 
+        const nextAssignedTo = req.user.role !== "SALES_PERSON" && assigned_to ? assigned_to : null;
+        if (nextAssignedTo) {
+            const userCheck = await pool.query(
+                `SELECT u.id FROM users u JOIN roles r ON u.role_id = r.id
+                 WHERE u.id = $1 AND u.status = 'ACTIVE'
+                 AND r.name IN ('ADMIN', 'SALES_MANAGER', 'SALES_PERSON')`,
+                [nextAssignedTo]
+            );
+            if (userCheck.rows.length === 0) {
+                return res.status(400).json({ success: false, message: "Invalid assigned sales user" });
+            }
+        }
+
         const result = await pool.query(
             `UPDATE deals
              SET
@@ -527,9 +543,10 @@ const updateDeal = async (req, res) => {
                 actual_close_date = $7,
                 lost_reason = $8,
                 status = $9,
+                assigned_to = COALESCE($10, assigned_to),
                 updated_at = CURRENT_TIMESTAMP
 
-             WHERE id = $10
+             WHERE id = $11
 
              RETURNING *`,
             [
@@ -542,6 +559,7 @@ const updateDeal = async (req, res) => {
                 actualCloseDate,
                 lostReason,
                 newStatus,
+                nextAssignedTo,
                 id
             ]
         );

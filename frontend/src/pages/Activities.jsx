@@ -25,6 +25,7 @@ import {
   toLocalInput
 } from "../components/crm/form";
 import { crud, personLabel, useActivities, useLookups } from "../lib/crm-store";
+import { useAuth } from "../lib/auth";
 
 const TYPES = ["CALL", "EMAIL", "WHATSAPP", "MEETING", "NOTE", "VISIT", "OTHER"];
 const pills = ["All", ...TYPES.map((t) => t.charAt(0) + t.slice(1).toLowerCase())];
@@ -50,7 +51,7 @@ const tones = {
   "Stage change": "warning"
 };
 
-function ActivityForm({ open, mode, row, lookups, onClose }) {
+function ActivityForm({ open, mode, row, defaultType, lookups, onClose }) {
   const raw = row?.raw ?? {};
   const { leadRows, contactRows } = lookups;
 
@@ -67,7 +68,7 @@ function ActivityForm({ open, mode, row, lookups, onClose }) {
 
   return (
     <FormModal
-      key={`${mode}-${row?.id ?? "new"}-${open}`}
+      key={`${mode}-${row?.id ?? "new"}-${defaultType ?? ""}-${open}`}
       open={open}
       wide
       title={mode === "edit" ? "Edit activity" : "Log activity"}
@@ -78,7 +79,7 @@ function ActivityForm({ open, mode, row, lookups, onClose }) {
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Type" required>
-          <Select name="activity_type" defaultValue={raw.activity_type ?? "CALL"}>
+          <Select name="activity_type" defaultValue={raw.activity_type ?? defaultType ?? "CALL"}>
             {TYPES.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -126,6 +127,8 @@ function ActivityForm({ open, mode, row, lookups, onClose }) {
 }
 
 export default function Activities() {
+  const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const { data: activities, loading } = useActivities();
   const lookups = useLookups();
   const [form, setForm] = useState(null);
@@ -196,7 +199,7 @@ export default function Activities() {
                       <RowMenu
                         items={[
                           { label: "Edit activity", onSelect: () => setForm({ mode: "edit", row: a }) },
-                          { label: "Delete activity", danger: true, onSelect: () => setRemove(a) }
+                          isAdminOrManager ? { label: "Delete activity", danger: true, onSelect: () => setRemove(a) } : null
                         ]}
                       />
                     </div>
@@ -238,7 +241,7 @@ export default function Activities() {
               {["CALL", "EMAIL", "MEETING", "NOTE"].map((t) => (
                 <button
                   key={t}
-                  onClick={() => setForm({ mode: "create" })}
+                  onClick={() => setForm({ mode: "create", defaultType: t })}
                   className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
                 >
                   + {t.charAt(0) + t.slice(1).toLowerCase()}
@@ -253,6 +256,7 @@ export default function Activities() {
         open={Boolean(form)}
         mode={form?.mode}
         row={form?.row}
+        defaultType={form?.defaultType}
         lookups={lookups}
         onClose={() => setForm(null)}
       />

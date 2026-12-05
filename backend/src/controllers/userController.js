@@ -5,7 +5,7 @@ const pool = require("../config/db");
 const getRoles = async (req, res) => {
     try {
         const result = await pool.query(
-              "SELECT id, name FROM roles WHERE name IN ('ADMIN', 'SALES_PERSON', 'CUSTOMER') ORDER BY id"
+              "SELECT id, name FROM roles WHERE name IN ('ADMIN', 'SALES_MANAGER', 'SALES_PERSON', 'CUSTOMER') ORDER BY id"
         );
 
         return res.status(200).json({

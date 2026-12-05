@@ -35,6 +35,10 @@ const createFollowUp = async (req, res) => {
             });
         }
 
+        const finalAssignedTo = req.user.role === "SALES_PERSON"
+            ? req.user.id
+            : (assigned_to || req.user.id);
+
         // Validate assigned user
         const userCheck = await pool.query(
             `SELECT u.id
@@ -43,7 +47,7 @@ const createFollowUp = async (req, res) => {
              WHERE u.id = $1
              AND u.status = 'ACTIVE'
              AND r.name IN ('ADMIN', 'SALES_MANAGER', 'SALES_PERSON')`,
-            [assigned_to || req.user.id]
+            [finalAssignedTo]
         );
 
         if (userCheck.rows.length === 0) {
@@ -53,12 +57,10 @@ const createFollowUp = async (req, res) => {
             });
         }
 
-        const finalAssignedTo = assigned_to || req.user.id;
-
         // Validate lead
         if (lead_id) {
             const leadCheck = await pool.query(
-                `SELECT id
+                `SELECT id, assigned_to
                  FROM leads
                  WHERE id = $1`,
                 [lead_id]
@@ -70,12 +72,22 @@ const createFollowUp = async (req, res) => {
                     message: "Lead not found"
                 });
             }
+
+            if (
+                req.user.role === "SALES_PERSON" &&
+                Number(leadCheck.rows[0].assigned_to) !== Number(req.user.id)
+            ) {
+                return res.status(403).json({
+                    success: false,
+                    message: "You can only schedule follow-ups for leads assigned to you"
+                });
+            }
         }
 
         // Validate contact
         if (contact_id) {
             const contactCheck = await pool.query(
-                `SELECT id
+                `SELECT id, owner_id
                  FROM contacts
                  WHERE id = $1`,
                 [contact_id]
@@ -85,6 +97,16 @@ const createFollowUp = async (req, res) => {
                 return res.status(404).json({
                     success: false,
                     message: "Contact not found"
+                });
+            }
+
+            if (
+                req.user.role === "SALES_PERSON" &&
+                Number(contactCheck.rows[0].owner_id) !== Number(req.user.id)
+            ) {
+                return res.status(403).json({
+                    success: false,
+                    message: "You can only schedule follow-ups for contacts assigned to you"
                 });
             }
         }
@@ -162,7 +184,7 @@ const getFollowUps = async (req, res) => {
         const pageNumber = Math.max(parseInt(page) || 1, 1);
         const limitNumber = Math.min(
             Math.max(parseInt(limit) || 10, 1),
-            100
+            250
         );
 
         const offset = (pageNumber - 1) * limitNumber;
@@ -354,6 +376,7 @@ const updateFollowUp = async (req, res) => {
         const {
             follow_up_type,
             scheduled_at,
+            assigned_to,
             notes
         } = req.body || {};
 
@@ -371,6 +394,21 @@ const updateFollowUp = async (req, res) => {
                     success: false,
                     message: "You can only update your follow-ups"
                 });
+            }
+        }
+
+        const nextAssignedTo = req.user.role !== "SALES_PERSON" && assigned_to ? assigned_to : null;
+        if (nextAssignedTo) {
+            const userCheck = await pool.query(
+                `SELECT u.id
+                 FROM users u
+                 JOIN roles r ON u.role_id = r.id
+                 WHERE u.id = $1 AND u.status = 'ACTIVE'
+                 AND r.name IN ('ADMIN', 'SALES_MANAGER', 'SALES_PERSON')`,
+                [nextAssignedTo]
+            );
+            if (userCheck.rows.length === 0) {
+                return res.status(400).json({ success: false, message: "Invalid assigned user" });
             }
         }
 
@@ -397,13 +435,15 @@ const updateFollowUp = async (req, res) => {
              SET
                 follow_up_type = COALESCE($1, follow_up_type),
                 scheduled_at = COALESCE($2, scheduled_at),
-                notes = COALESCE($3, notes),
+                assigned_to = COALESCE($3, assigned_to),
+                notes = COALESCE($4, notes),
                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = $4
+             WHERE id = $5
              RETURNING *`,
             [
                 type || null,
                 scheduled_at || null,
+                nextAssignedTo,
                 notes?.trim() || null,
                 id
             ]
@@ -439,7 +479,7 @@ const updateFollowUp = async (req, res) => {
 const completeFollowUp = async (req, res) => {
     try {
         const { id } = req.params;
-        const { outcome_id, outcome } = req.body || {};
+        const { outcome_id, outcome, notes } = req.body || {};
         let outcomeName = null;
 
         if (outcome_id) {
@@ -491,14 +531,16 @@ const completeFollowUp = async (req, res) => {
                 status = 'COMPLETED',
                 outcome_id = $1,
                 outcome = $2,
+                notes = COALESCE($3, notes),
                 completed_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = $3
+             WHERE id = $4
              AND status = 'PENDING'
              RETURNING *`,
             [
                 outcome_id || null,
                 outcome?.trim() || outcomeName,
+                notes?.trim() || null,
                 id
             ]
         );
@@ -572,14 +614,18 @@ const cancelFollowUp = async (req, res) => {
                 status = 'CANCELLED',
                 updated_at = CURRENT_TIMESTAMP
              WHERE id = $1
+             AND status = 'PENDING'
              RETURNING *`,
             [id]
         );
 
         if (result.rows.length === 0) {
-            return res.status(404).json({
+            const existing = await pool.query(`SELECT status FROM follow_ups WHERE id = $1`, [id]);
+            return res.status(existing.rows.length > 0 ? 409 : 404).json({
                 success: false,
-                message: "Follow-up not found"
+                message: existing.rows.length > 0
+                    ? "Follow-up is already completed or cancelled"
+                    : "Follow-up not found"
             });
         }
 

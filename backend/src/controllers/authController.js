@@ -123,6 +123,7 @@ const login = async (req, res) => {
                 u.email,
                 u.password_hash,
                 u.status,
+                u.created_at,
                 u.token_version,
                 r.name AS role
              FROM users u
@@ -185,7 +186,8 @@ const login = async (req, res) => {
                     name: user.name,
                     email: user.email,
                     role: user.role,
-                    status: user.status
+                    status: user.status,
+                    createdAt: user.created_at
                 }
             }
         });

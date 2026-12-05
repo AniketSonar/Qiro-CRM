@@ -20,8 +20,22 @@ export default function LeaveManagement() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState(null);
 
+  const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
   const load = () => api.get(`/salaries/${user.id}/leaves`).then((response) => setLeaves(response?.data?.leaves ?? []));
-  useEffect(() => { load().catch((requestError) => setError(requestError.message)); }, [user.id]);
+  useEffect(() => {
+    if (!user?.id || isAdmin) return;
+    load().catch((requestError) => setError(requestError.message));
+  }, [user?.id, isAdmin]);
+
+  if (isAdmin) {
+    return (
+      <AppShell title="Leave requests" subtitle="Manage team leave from Calendar" actions={<Link to="/calendar"><GhostButton><ArrowLeft className="size-4" /> Open calendar</GhostButton></Link>}>
+        <Panel title="Administrator view" description="Sales team leave approvals and holidays are managed on the Calendar page.">
+          <Link to="/calendar" className="text-sm font-semibold text-primary hover:underline">Go to Calendar →</Link>
+        </Panel>
+      </AppShell>
+    );
+  }
 
   const submit = async (event) => {
     event.preventDefault();

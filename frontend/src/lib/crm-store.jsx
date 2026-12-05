@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api } from "./api";
+import { api, getStoredUser } from "./api";
 import * as demo from "./crm-data";
 
 /* ---------- helpers ---------- */
@@ -69,6 +69,13 @@ function fetchCached(path) {
 
   inflight.set(path, request);
   return request;
+}
+
+/** Clear cached API responses (e.g. on login/logout). */
+export function clearCache() {
+  version += 1;
+  requestCache.clear();
+  inflight.clear();
 }
 
 /** Call after any create/update/delete so every open list refetches. */
@@ -497,12 +504,16 @@ export function useLookups() {
 
   useEffect(() => {
     let alive = true;
+    const isAdmin = String(getStoredUser()?.role ?? "").toUpperCase() === "ADMIN";
     Promise.all(
-      LOOKUPS.map(([key, path, pick]) =>
-        fetchCached(path)
+      LOOKUPS.map(([key, path, pick]) => {
+        if (!isAdmin && (key === "users" || key === "roles")) {
+          return Promise.resolve([key, []]);
+        }
+        return fetchCached(path)
           .then((res) => [key, pick(res)])
-          .catch(() => [key, []])
-      )
+          .catch(() => [key, []]);
+      })
     ).then((entries) => {
       if (!alive) return;
       const next = { loading: false };

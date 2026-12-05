@@ -122,16 +122,18 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
             ))}
           </Select>
         </Field>
-        <Field label="Assign to" hint="Sales manager or sales person">
-          <Select name="assigned_to" defaultValue={initialOwner}>
-            <option value="">Unassigned</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} · {u.role}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {String(currentUser?.role ?? "").toUpperCase() !== "SALES_PERSON" ? (
+          <Field label="Assign to" hint="Sales manager or sales person">
+            <Select name="assigned_to" defaultValue={initialOwner}>
+              <option value="">Unassigned</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} · {u.role}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <Field label="Notes" className="sm:col-span-2">
           <Textarea name="notes" defaultValue={raw.notes ?? ""} placeholder="Context, budget, next step…" />
         </Field>
@@ -173,6 +175,7 @@ export default function Leads() {
   const { data: leads, loading } = useLeads();
   const { users, sources } = useLookups();
   const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [query, setQuery] = useState(params.get("q") ?? "");
@@ -268,13 +271,15 @@ export default function Leads() {
         </GhostButton>
       </div>
 
-      <BulkBar
-        count={sel.selected.length}
-        users={assignable}
-        noun="lead"
-        onAssign={bulkAssign}
-        onClear={sel.clear}
-      />
+      {isAdminOrManager ? (
+        <BulkBar
+          count={sel.selected.length}
+          users={assignable}
+          noun="lead"
+          onAssign={bulkAssign}
+          onClear={sel.clear}
+        />
+      ) : null}
 
       <TableShell>
         <thead>
@@ -348,10 +353,12 @@ export default function Leads() {
                   )}
                 </Td>
                 <Td onClick={(e) => e.stopPropagation()}>
-                  {l.owner === "Unassigned" ? (
+                  {l.owner === "Unassigned" && isAdminOrManager ? (
                     <button onClick={() => setAssign(l)}>
                       <Chip tone="warning">Unassigned</Chip>
                     </button>
+                  ) : l.owner === "Unassigned" ? (
+                    <Chip tone="warning">Unassigned</Chip>
                   ) : (
                     <span className="text-sm">{l.owner}</span>
                   )}
@@ -362,7 +369,7 @@ export default function Leads() {
                     items={[
                       { label: "Open lead", onSelect: () => navigate(`/leads/${l.id}`) },
                       { label: "Edit lead", onSelect: () => setForm({ mode: "edit", lead: l }) },
-                      { label: "Change assignment", onSelect: () => setAssign(l) },
+                      isAdminOrManager ? { label: "Change assignment", onSelect: () => setAssign(l) } : null,
                       { label: "Delete lead", danger: true, onSelect: () => setRemove(l) }
                     ]}
                   />

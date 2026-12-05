@@ -55,7 +55,7 @@ router.get(
 router.get(
     "/performance/:userId",
     authenticate,
-    authorize("ADMIN", "SALES_PERSON"),
+    authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"),
     getSalesPersonPerformance
 );
 

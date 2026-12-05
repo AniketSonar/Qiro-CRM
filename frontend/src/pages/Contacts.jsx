@@ -14,8 +14,9 @@ import {
   formValues
 } from "../components/crm/form";
 import { crud, useContacts, useLookups } from "../lib/crm-store";
+import { useAuth } from "../lib/auth";
 
-function ContactForm({ open, mode, contact, users, onClose }) {
+function ContactForm({ open, mode, contact, users, isAdminOrManager, onClose }) {
   const raw = contact?.raw ?? {};
 
   const submit = async (fd) => {
@@ -61,16 +62,18 @@ function ContactForm({ open, mode, contact, users, onClose }) {
         <Field label="Country">
           <Input name="country" defaultValue={raw.country ?? ""} />
         </Field>
-        <Field label="Assigned to">
-          <Select name="owner_id" defaultValue={raw.owner_id ?? ""}>
-            <option value="">Me</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} · {u.role}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {isAdminOrManager ? (
+          <Field label="Assigned to">
+            <Select name="owner_id" defaultValue={raw.owner_id ?? ""}>
+              <option value="">Me</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} · {u.role}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <Field label="Address" className="sm:col-span-2">
           <Input name="address" defaultValue={raw.address ?? ""} />
         </Field>
@@ -83,6 +86,8 @@ function ContactForm({ open, mode, contact, users, onClose }) {
 }
 
 export default function Contacts() {
+  const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const { data: contacts, loading } = useContacts();
   const { users } = useLookups();
   const [form, setForm] = useState(null);
@@ -140,7 +145,7 @@ export default function Contacts() {
                 <RowMenu
                   items={[
                     { label: "Edit contact", onSelect: () => setForm({ mode: "edit", contact: c }) },
-                    { label: "Delete contact", danger: true, onSelect: () => setRemove(c) }
+                    isAdminOrManager ? { label: "Delete contact", danger: true, onSelect: () => setRemove(c) } : null
                   ]}
                 />
               </div>
@@ -169,6 +174,7 @@ export default function Contacts() {
         mode={form?.mode}
         contact={form?.contact}
         users={users}
+        isAdminOrManager={isAdminOrManager}
         onClose={() => setForm(null)}
       />
       <ConfirmModal

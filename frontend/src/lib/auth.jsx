@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { api, getToken, setSession, clearSession, getStoredUser } from "./api";
+import { clearCache } from "./crm-store";
 
 const AuthContext = createContext(null);
 
@@ -35,11 +36,21 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    const onUnauthorized = () => {
+      clearCache();
+      setUser(null);
+    };
+    window.addEventListener("qiro:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("qiro:unauthorized", onUnauthorized);
+  }, []);
+
   const login = useCallback(async (email, password) => {
     const res = await api.post("/auth/login", { email, password }, { auth: false });
     const token = res?.data?.token;
     const me = res?.data?.user ?? null;
     if (!token) throw new Error("Login failed — no token returned");
+    clearCache();
     setSession(token, me);
     setUser(me);
     return me;
@@ -51,6 +62,7 @@ export function AuthProvider({ children }) {
     } catch {
       /* ignore */
     }
+    clearCache();
     clearSession();
     setUser(null);
   }, []);
@@ -69,7 +81,7 @@ export function useAuth() {
 }
 
 export function RequireAuth({ children }) {
-  const { user, ready } = useAuth();
+  const { user, ready, logout } = useAuth();
   const location = useLocation();
 
   if (!ready) {
@@ -80,6 +92,25 @@ export function RequireAuth({ children }) {
     );
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (String(user.role ?? "").toUpperCase() === "CUSTOMER") {
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center">
+        <div className="panel max-w-md space-y-4 p-6">
+          <h1 className="font-display text-lg font-bold">CRM access restricted</h1>
+          <p className="text-sm text-muted-foreground">
+            Your account has the Customer role and does not have access to internal CRM workspaces. Please contact an administrator.
+          </p>
+          <button
+            type="button"
+            onClick={logout}
+            className="brand-surface inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-semibold text-primary-foreground"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+    );
+  }
   return children;
 }
 

@@ -29,6 +29,33 @@ const createActivity = async (req, res) => {
             });
         }
 
+        if (lead_id && contact_id) {
+            return res.status(400).json({
+                success: false,
+                message: "Activity cannot belong to both lead and contact"
+            });
+        }
+
+        if (lead_id) {
+            const leadCheck = await pool.query(`SELECT id, assigned_to FROM leads WHERE id = $1`, [lead_id]);
+            if (leadCheck.rows.length === 0) {
+                return res.status(404).json({ success: false, message: "Lead not found" });
+            }
+            if (req.user.role === "SALES_PERSON" && Number(leadCheck.rows[0].assigned_to) !== Number(req.user.id)) {
+                return res.status(403).json({ success: false, message: "You can only log activities on leads assigned to you" });
+            }
+        }
+
+        if (contact_id) {
+            const contactCheck = await pool.query(`SELECT id, owner_id FROM contacts WHERE id = $1`, [contact_id]);
+            if (contactCheck.rows.length === 0) {
+                return res.status(404).json({ success: false, message: "Contact not found" });
+            }
+            if (req.user.role === "SALES_PERSON" && Number(contactCheck.rows[0].owner_id) !== Number(req.user.id)) {
+                return res.status(403).json({ success: false, message: "You can only log activities on contacts assigned to you" });
+            }
+        }
+
         const result = await pool.query(
             `
             INSERT INTO activities
@@ -75,6 +102,11 @@ const createActivity = async (req, res) => {
 // GET ALL ACTIVITIES
 const getActivities = async (req, res) => {
     try {
+        const isSalesPerson = req.user.role === "SALES_PERSON";
+        const params = isSalesPerson ? [req.user.id] : [];
+        const scope = isSalesPerson
+            ? `WHERE (a.performed_by = $1 OR l.assigned_to = $1 OR c.owner_id = $1)`
+            : "";
 
         const result = await pool.query(
             `
@@ -100,8 +132,11 @@ const getActivities = async (req, res) => {
             LEFT JOIN users u
                 ON a.performed_by = u.id
 
+            ${scope}
+
             ORDER BY a.activity_at DESC
-            `
+            `,
+            params
         );
 
         res.status(200).json({
@@ -126,6 +161,11 @@ const getActivityById = async (req, res) => {
     try {
 
         const { id } = req.params;
+        const isSalesPerson = req.user.role === "SALES_PERSON";
+        const params = isSalesPerson ? [id, req.user.id] : [id];
+        const scope = isSalesPerson
+            ? `AND (a.performed_by = $2 OR l.assigned_to = $2 OR c.owner_id = $2)`
+            : "";
 
         const result = await pool.query(
             `
@@ -152,8 +192,9 @@ const getActivityById = async (req, res) => {
                 ON a.performed_by = u.id
 
             WHERE a.id = $1
+            ${scope}
             `,
-            [id]
+            params
         );
 
         if (result.rows.length === 0) {
@@ -191,6 +232,28 @@ const updateActivity = async (req, res) => {
             description,
             activity_at
         } = req.body;
+
+        if (req.user.role === "SALES_PERSON") {
+            const access = await pool.query(
+                `SELECT a.id, a.performed_by, l.assigned_to AS lead_assigned_to, c.owner_id AS contact_owner_id
+                 FROM activities a
+                 LEFT JOIN leads l ON a.lead_id = l.id
+                 LEFT JOIN contacts c ON a.contact_id = c.id
+                 WHERE a.id = $1`,
+                [id]
+            );
+            if (access.rows.length === 0) {
+                return res.status(404).json({ success: false, message: "Activity not found" });
+            }
+            const row = access.rows[0];
+            if (
+                Number(row.performed_by) !== Number(req.user.id) &&
+                Number(row.lead_assigned_to) !== Number(req.user.id) &&
+                Number(row.contact_owner_id) !== Number(req.user.id)
+            ) {
+                return res.status(403).json({ success: false, message: "You can only update your own activities" });
+            }
+        }
 
         const result = await pool.query(
             `

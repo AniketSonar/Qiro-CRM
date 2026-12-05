@@ -5,7 +5,7 @@ const { getCalendar, createHoliday, deleteHoliday } = require("../controllers/ca
 
 const router = express.Router();
 
-router.get("/", authenticate, authorize("ADMIN", "SALES_PERSON"), getCalendar);
+router.get("/", authenticate, authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"), getCalendar);
 router.post("/holidays", authenticate, authorize("ADMIN"), createHoliday);
 router.delete("/holidays/:id", authenticate, authorize("ADMIN"), deleteHoliday);
 

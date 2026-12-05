@@ -29,6 +29,7 @@ import {
 } from "../components/crm/form";
 import { currency } from "../lib/crm-data";
 import { crud, useQuotations, useLeads, useLookups } from "../lib/crm-store";
+import { useAuth } from "../lib/auth";
 import {
   buildDynamicQuotationPdf,
   shareQuotationPdf,
@@ -985,6 +986,8 @@ export function QuotationBuilderModal({ open, quotation, initialLeadId, onClose,
  * Main Quotations Page
  */
 export default function Quotations() {
+  const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead_id") || "";
   const { data: quotations, loading } = useQuotations();
@@ -1250,14 +1253,16 @@ export default function Quotations() {
                     >
                       <Edit className="size-3.5" />
                     </button>
-                    <button
-                      onClick={() => handleDelete(q)}
-                      disabled={deletingId === q.id}
-                      title="Delete Quotation"
-                      className="p-1.5 rounded-lg border border-border bg-card text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
+                    {isAdminOrManager ? (
+                      <button
+                        onClick={() => handleDelete(q)}
+                        disabled={deletingId === q.id}
+                        title="Delete Quotation"
+                        className="p-1.5 rounded-lg border border-border bg-card text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    ) : null}
                   </div>
                 </Td>
               </tr>
@@ -1267,7 +1272,7 @@ export default function Quotations() {
       </TableShell>
 
       <QuotationBuilderModal
-        key={`${activeQuotation?.id ?? "new"}-${leadId}`}
+        key={`${activeQuotation?.id ?? "new"}-${leadId}-${modalOpen}`}
         open={modalOpen}
         quotation={activeQuotation}
         initialLeadId={leadId}

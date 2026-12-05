@@ -50,6 +50,11 @@ const getQuotations = async (req, res) => {
         `;
         const params = [];
 
+        if (req.user.role === "SALES_PERSON") {
+            params.push(req.user.id);
+            query += ` AND (q.assigned_to = $${params.length} OR l.assigned_to = $${params.length})`;
+        }
+
         if (lead_id) {
             params.push(lead_id);
             query += ` AND q.lead_id = $${params.length}`;
@@ -79,8 +84,7 @@ const getQuotations = async (req, res) => {
 const getQuotationById = async (req, res) => {
     try {
         const { id } = req.params;
-        const result = await pool.query(
-            `SELECT q.*, 
+        let query = `SELECT q.*, 
                     l.first_name AS lead_first_name, 
                     l.last_name AS lead_last_name, 
                     l.company AS lead_company,
@@ -90,9 +94,13 @@ const getQuotationById = async (req, res) => {
              FROM quotations q
              LEFT JOIN leads l ON q.lead_id = l.id
              LEFT JOIN users u ON q.created_by = u.id
-             WHERE q.id = $1`,
-            [id]
-        );
+             WHERE q.id = $1`;
+        const params = [id];
+        if (req.user.role === "SALES_PERSON") {
+            params.push(req.user.id);
+            query += ` AND (q.assigned_to = $2 OR l.assigned_to = $2)`;
+        }
+        const result = await pool.query(query, params);
 
         if (result.rows.length === 0) {
             return res.status(404).json({ success: false, message: "Quotation not found" });
@@ -148,12 +156,15 @@ const createQuotation = async (req, res) => {
             return res.status(404).json({ success: false, message: "Selected lead not found" });
         }
         const lead = leadRes.rows[0];
+        if (req.user.role === "SALES_PERSON" && Number(lead.assigned_to) !== Number(req.user.id)) {
+            return res.status(403).json({ success: false, message: "You can only create quotations for leads assigned to you" });
+        }
 
         const fullClientDetails = {
             name: `${lead.first_name || ""} ${lead.last_name || ""}`.trim() || lead.email || "Customer",
             company: lead.company || client_details.company || "—",
             email: lead.email || client_details.email || "",
-            phone: lead.phone || lead.whatsapp_number || client_details.phone || "",
+            phone: lead.phone || lead.whatsapp || lead.whatsapp_number || client_details.phone || "",
             address: client_details.address || "Pune, Maharashtra",
             city: client_details.city || "Pune",
             state: client_details.state || "Maharashtra",
@@ -300,28 +311,42 @@ const updateQuotation = async (req, res) => {
         const {
             quotation_type,
             subject,
-            items = [],
-            scope_sections = [],
-            timeline_items = [],
-            inclusions = [],
-            client_details = {},
-            discount = 0,
-            tax_rate = 18,
+            items,
+            scope_sections,
+            timeline_items,
+            inclusions,
+            client_details,
+            discount,
+            tax_rate,
             gst_mode,
             valid_until,
             terms_conditions,
             status
         } = req.body;
 
-        const existingRes = await pool.query(`SELECT * FROM quotations WHERE id = $1`, [id]);
+        const existingRes = await pool.query(
+            `SELECT q.*, l.assigned_to AS lead_assigned_to
+             FROM quotations q
+             LEFT JOIN leads l ON q.lead_id = l.id
+             WHERE q.id = $1`,
+            [id]
+        );
         if (existingRes.rows.length === 0) {
             return res.status(404).json({ success: false, message: "Quotation not found" });
         }
         const existing = existingRes.rows[0];
+        if (
+            req.user.role === "SALES_PERSON" &&
+            Number(existing.assigned_to) !== Number(req.user.id) &&
+            Number(existing.lead_assigned_to) !== Number(req.user.id)
+        ) {
+            return res.status(403).json({ success: false, message: "You can only update your assigned quotations" });
+        }
 
         // Recalculate pricing
         let subtotal = 0;
-        const processedItems = (items.length > 0 ? items : (existing.items || [])).map((item, idx) => {
+        const sourceItems = Array.isArray(items) && items.length > 0 ? items : (existing.items || []);
+        const processedItems = sourceItems.map((item, idx) => {
             const qty = Number(item.quantity) || 1;
             const price = Number(item.unit_price) || 0;
             const total = qty * price;
@@ -343,10 +368,15 @@ const updateQuotation = async (req, res) => {
             : (existing.gst_mode || existingPricing.gst_mode || "EXCLUSIVE");
         const effectiveTaxRate = tax_rate !== undefined ? Number(tax_rate) : Number(existingPricing.tax_rate ?? 18);
 
-        const breakdown = computeGstBreakdown(subtotal, discount, effectiveGstMode, effectiveTaxRate);
+        const effectiveDiscount = discount !== undefined ? discount : (existing.discount ?? 0);
+        const breakdown = computeGstBreakdown(subtotal, effectiveDiscount, effectiveGstMode, effectiveTaxRate);
         const discountAmt = breakdown.discount;
         const taxAmount = breakdown.tax_amount;
         const grandTotal = breakdown.grand_total;
+        const nextScopeSections = scope_sections !== undefined ? scope_sections : (existing.scope_sections || []);
+        const nextTimelineItems = timeline_items !== undefined ? timeline_items : (existing.timeline_items || []);
+        const nextInclusions = inclusions !== undefined ? inclusions : (existing.inclusions || []);
+        const nextClientDetails = client_details !== undefined ? client_details : (existing.client_details || {});
 
         const pricingBreakdown = {
             subtotal,
@@ -389,10 +419,10 @@ const updateQuotation = async (req, res) => {
             quotation_type || null,
             subject || null,
             JSON.stringify(processedItems),
-            JSON.stringify(scope_sections),
-            JSON.stringify(timeline_items),
-            JSON.stringify(inclusions),
-            JSON.stringify(client_details),
+            JSON.stringify(nextScopeSections),
+            JSON.stringify(nextTimelineItems),
+            JSON.stringify(nextInclusions),
+            JSON.stringify(nextClientDetails),
             JSON.stringify(pricingBreakdown),
             subtotal,
             discountAmt,
@@ -429,6 +459,24 @@ const updateQuotation = async (req, res) => {
 const acceptQuotation = async (req, res) => {
     try {
         const { id } = req.params;
+        const existingRes = await pool.query(
+            `SELECT q.id, q.assigned_to, l.assigned_to AS lead_assigned_to
+             FROM quotations q
+             LEFT JOIN leads l ON q.lead_id = l.id
+             WHERE q.id = $1`,
+            [id]
+        );
+        if (existingRes.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Quotation not found" });
+        }
+        const existing = existingRes.rows[0];
+        if (
+            req.user.role === "SALES_PERSON" &&
+            Number(existing.assigned_to) !== Number(req.user.id) &&
+            Number(existing.lead_assigned_to) !== Number(req.user.id)
+        ) {
+            return res.status(403).json({ success: false, message: "You can only accept your assigned quotations" });
+        }
         const result = await pool.query(
             `UPDATE quotations
              SET status = 'ACCEPTED', accepted_at = COALESCE(accepted_at, NOW()), updated_at = NOW()
@@ -436,9 +484,6 @@ const acceptQuotation = async (req, res) => {
              RETURNING *`,
             [id]
         );
-        if (result.rows.length === 0) {
-            return res.status(404).json({ success: false, message: "Quotation not found" });
-        }
         await pool.query(
             `UPDATE leads SET amount = $1, updated_at = NOW() WHERE id = $2`,
             [result.rows[0].total_amount, result.rows[0].lead_id]
@@ -480,11 +525,24 @@ const sendQuotationEmail = async (req, res) => {
         const { id } = req.params;
         const { pdf_base64, recipient_email } = req.body;
 
-        const qRes = await pool.query(`SELECT * FROM quotations WHERE id = $1`, [id]);
+        const qRes = await pool.query(
+            `SELECT q.*, l.assigned_to AS lead_assigned_to
+             FROM quotations q
+             LEFT JOIN leads l ON q.lead_id = l.id
+             WHERE q.id = $1`,
+            [id]
+        );
         if (qRes.rows.length === 0) {
             return res.status(404).json({ success: false, message: "Quotation not found" });
         }
         const q = qRes.rows[0];
+        if (
+            req.user.role === "SALES_PERSON" &&
+            Number(q.assigned_to) !== Number(req.user.id) &&
+            Number(q.lead_assigned_to) !== Number(req.user.id)
+        ) {
+            return res.status(403).json({ success: false, message: "You can only send your assigned quotations" });
+        }
 
         const targetEmail = recipient_email || q.customer_email;
         if (!targetEmail) {
@@ -494,34 +552,38 @@ const sendQuotationEmail = async (req, res) => {
         const emailSubject = `${q.subject || q.quotation_type || "Quotation"} – ${q.quotation_number}`;
         const fileName = `${q.quotation_number || "Quotation"}.pdf`;
 
-        // Check if SMTP is configured
-        if (process.env.SMTP_HOST && process.env.SMTP_USER) {
-            const transporter = nodemailer.createTransport({
-                host: process.env.SMTP_HOST,
-                port: Number(process.env.SMTP_PORT) || 587,
-                secure: process.env.SMTP_SECURE === "true",
-                auth: {
-                    user: process.env.SMTP_USER,
-                    pass: process.env.SMTP_PASS
-                }
+        if (!process.env.SMTP_HOST || !process.env.SMTP_USER) {
+            return res.status(503).json({
+                success: false,
+                message: "Email delivery is not configured on the server (missing SMTP settings)."
             });
-
-            const mailOptions = {
-                from: process.env.SMTP_FROM || `"Qiro Tech Innovation" <commercial@qirotec.com>`,
-                to: targetEmail,
-                subject: emailSubject,
-                text: `Dear Sir/Madam,\n\nPlease find attached your exclusive quotation (${q.quotation_number}) for ${q.subject || q.quotation_type}.\n\nWarm regards,\nQiro Tech Innovation Pvt. Ltd.\ncommercial@qirotec.com | +918623823997`,
-                attachments: pdf_base64 ? [
-                    {
-                        filename: fileName,
-                        content: pdf_base64.split("base64,")[1] || pdf_base64,
-                        encoding: "base64"
-                    }
-                ] : []
-            };
-
-            await transporter.sendMail(mailOptions);
         }
+
+        const transporter = nodemailer.createTransport({
+            host: process.env.SMTP_HOST,
+            port: Number(process.env.SMTP_PORT) || 587,
+            secure: process.env.SMTP_SECURE === "true",
+            auth: {
+                user: process.env.SMTP_USER,
+                pass: process.env.SMTP_PASS
+            }
+        });
+
+        const mailOptions = {
+            from: process.env.SMTP_FROM || `"Qiro Tech Innovation" <commercial@qirotec.com>`,
+            to: targetEmail,
+            subject: emailSubject,
+            text: `Dear Sir/Madam,\n\nPlease find attached your exclusive quotation (${q.quotation_number}) for ${q.subject || q.quotation_type}.\n\nWarm regards,\nQiro Tech Innovation Pvt. Ltd.\ncommercial@qirotec.com | +918623823997`,
+            attachments: pdf_base64 ? [
+                {
+                    filename: fileName,
+                    content: pdf_base64.split("base64,")[1] || pdf_base64,
+                    encoding: "base64"
+                }
+            ] : []
+        };
+
+        await transporter.sendMail(mailOptions);
 
         // Update quotation status in DB
         await pool.query(

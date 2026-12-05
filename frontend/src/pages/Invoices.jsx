@@ -14,6 +14,7 @@ import {
 } from "../components/crm/form";
 import { currency } from "../lib/crm-data";
 import { crud, useQuotations, useSales } from "../lib/crm-store";
+import { useAuth } from "../lib/auth";
 import { buildDynamicQuotationPdf, downloadInvoicePdf, shareInvoicePdf } from "../lib/quotation";
 import { downloadProformaPdf, shareProformaPdf } from "../lib/proforma";
 import ProformaModal from "../components/crm/ProformaModal";
@@ -223,6 +224,8 @@ function PaymentModal({ invoice, onClose, onDone }) {
 /* ---------- page ---------- */
 
 export default function Invoices() {
+  const { user } = useAuth();
+  const isAdminOrManager = ["ADMIN", "SALES_MANAGER"].includes(String(user?.role ?? "").toUpperCase());
   const { data: invoices, loading } = useSales();
   const { data: quotations, loading: qLoading } = useQuotations();
   const [pill, setPill] = useState(pills[0]);
@@ -435,7 +438,13 @@ export default function Invoices() {
                           type="button"
                           title="Share invoice"
                           aria-label="Share invoice"
-                          onClick={() => shareInvoicePdf(r, r.customer)}
+                          onClick={async () => {
+                            try {
+                              await shareInvoicePdf(r, r.customer);
+                            } catch (err) {
+                              flash("error", err?.message || "Failed to share invoice");
+                            }
+                          }}
                           className="rounded-lg border border-border bg-card p-1.5 text-foreground transition-colors hover:bg-muted"
                         >
                           <Share2 className="size-3.5" />
@@ -459,15 +468,17 @@ export default function Invoices() {
                             <FileCheck className="size-3.5" />
                           </button>
                         )}
-                        <button
-                          type="button"
-                          title="Delete invoice"
-                          aria-label="Delete invoice"
-                          onClick={() => removeInvoice(r)}
-                          className="rounded-lg border border-border bg-card p-1.5 text-destructive transition-colors hover:bg-destructive/10"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                        {isAdminOrManager ? (
+                          <button
+                            type="button"
+                            title="Delete invoice"
+                            aria-label="Delete invoice"
+                            onClick={() => removeInvoice(r)}
+                            className="rounded-lg border border-border bg-card p-1.5 text-destructive transition-colors hover:bg-destructive/10"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        ) : null}
                       </div>
                     </Td>
                   </tr>

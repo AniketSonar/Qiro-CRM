@@ -17,7 +17,7 @@ import { Download } from "lucide-react";
 import { AppShell, GhostButton } from "../components/crm/AppShell";
 import { Panel, StatCard } from "../components/crm/ui-bits";
 import { currency } from "../lib/crm-data";
-import { useDashboard } from "../lib/crm-store";
+import { useDashboard, useSales } from "../lib/crm-store";
 const pieColors = [
   "var(--color-chart-1)",
   "var(--color-chart-2)",
@@ -32,22 +32,38 @@ const tooltipStyle = {
   fontSize: 12
 };
 export default function Reports() {
-  const { repPerformance, revenueTrend, sourceSplit, stageFunnel } = useDashboard();
+  const { leads, deals, repPerformance, revenueTrend, sourceSplit, stageFunnel } = useDashboard();
+  const { data: sales } = useSales();
+
+  const totalLeads = leads.length;
+  const totalDeals = deals.length;
+  const wonDeals = deals.filter((d) => d.stage === "Deal done");
+  const closedDeals = deals.filter((d) => d.stage === "Deal done" || d.stage === "Lost");
+  const leadToDealRate = totalLeads > 0 ? `${((totalDeals / totalLeads) * 100).toFixed(1)}%` : "0%";
+  const dealWinRate = closedDeals.length > 0 ? `${((wonDeals.length / closedDeals.length) * 100).toFixed(1)}%` : "0%";
+  const totalRevenue = sales.reduce((sum, s) => sum + (s.amount || 0), 0) || wonDeals.reduce((sum, d) => sum + (d.value || 0), 0);
+  const activeReps = Math.max(1, repPerformance.length);
+  const revenuePerRep = Math.round(totalRevenue / activeReps);
+  const lostDealsCount = deals.filter((d) => d.stage === "Lost").length;
+
   return <AppShell
     title="Reports"
     subtitle={`${new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" })} \u00b7 manager and admin visibility`}
     actions={<>
-          <GhostButton>Last 6 months</GhostButton>
-          <button className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground">
-            <Download className="size-4" /> Download PDF
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
+          >
+            <Download className="size-4" /> Print / PDF
           </button>
         </>}
   >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Lead → deal rate" value="28.4%" delta="+3.1pt" trend="up" hint="vs last quarter" />
-        <StatCard label="Deal → win rate" value="41.2%" delta="+1.8pt" trend="up" />
-        <StatCard label="Revenue per rep" value={currency(1065e3)} delta="+9.6%" trend="up" />
-        <StatCard label="Lost to price" value="34%" delta="+5pt" trend="down" hint="top loss reason" />
+        <StatCard label="Lead → deal rate" value={leadToDealRate} delta={`${totalDeals} deals`} trend="up" hint={`of ${totalLeads} leads`} />
+        <StatCard label="Deal → win rate" value={dealWinRate} delta={`${wonDeals.length} won`} trend="up" hint={`of ${closedDeals.length} closed`} />
+        <StatCard label="Revenue per rep" value={currency(revenuePerRep)} delta={`${activeReps} active`} trend="up" hint={`${currency(totalRevenue)} total`} />
+        <StatCard label="Lost deals" value={String(lostDealsCount)} delta={`${totalDeals ? Math.round((lostDealsCount / totalDeals) * 100) : 0}%`} trend={lostDealsCount > 0 ? "down" : "up"} hint="closed lost" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
@@ -110,7 +126,7 @@ export default function Reports() {
           <ul className="space-y-3.5">
             {stageFunnel.map((s, i) => {
     const prev = stageFunnel[i - 1];
-    const rate = prev ? Math.round(s.count / prev.count * 100) : 100;
+    const rate = prev && prev.count > 0 ? Math.round(s.count / prev.count * 100) : prev ? 0 : 100;
     return <li key={s.stage} className="flex items-center gap-3">
                   <span className="w-24 text-sm font-semibold">{s.stage}</span>
                   <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
