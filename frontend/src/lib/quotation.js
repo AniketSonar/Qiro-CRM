@@ -213,20 +213,20 @@ export function buildDynamicQuotationPdf(quotation) {
 
   // QUOTATION Title Banner
   y += 34;
-  doc.setTextColor(5, 92, 121);
+  doc.setTextColor(1, 82, 109);
   doc.setFont("times", "bold");
   doc.setFontSize(15);
   doc.text("QUOTATION", W / 2, y, { align: "center" });
 
   // Quotation For (Left) & Metadata (Right) — matching reference image exactly
   y += 38;
-  doc.setTextColor(5, 92, 121);
+  doc.setTextColor(1, 82, 109);
   doc.setFont("times", "bold");
   doc.setFontSize(12);
   doc.text("Quotation for:", M, y);
 
   if (clientCompany) {
-    doc.setTextColor(5, 92, 121);
+    doc.setTextColor(1, 82, 109);
     doc.setFont("times", "bold");
     doc.setFontSize(12);
     doc.text(clientCompany, W - M, y, { align: "right" });
@@ -257,7 +257,7 @@ export function buildDynamicQuotationPdf(quotation) {
   y += 68;
 
   // Subject Banner (Centered in the middle like reference image)
-  doc.setTextColor(5, 92, 121);
+  doc.setTextColor(1, 82, 109);
   doc.setFont("times", "bold");
   doc.setFontSize(18);
   doc.text(`Subject :  ${qSubject}`, W / 2, y, { align: "center" });
@@ -541,7 +541,7 @@ export function buildDynamicQuotationPdf(quotation) {
 
   doc.setFont("times", "bold");
   doc.setFontSize(9.5);
-  doc.setTextColor(5, 92, 121);
+  doc.setTextColor(1, 82, 109);
   doc.text(grandTotalLabel, colStarts[5] - 12, y + grandTotalH / 2 + 3.5, { align: "right" });
   doc.setFontSize(9.5);
   doc.text(inr(pricing.grand_total), M + contentW - 5, y + grandTotalH / 2 + 3.5, { align: "right" });
@@ -554,7 +554,7 @@ export function buildDynamicQuotationPdf(quotation) {
   y = 45;
 
   // SOW Header Banner
-  doc.setTextColor(5, 92, 121);
+  doc.setTextColor(1, 82, 109);
   doc.setFont("times", "bold");
   doc.setFontSize(15);
   const sowTitle = clientCompany
@@ -563,7 +563,7 @@ export function buildDynamicQuotationPdf(quotation) {
   doc.text(sowTitle, W / 2, y, { align: "center" });
 
   y += 10;
-  doc.setDrawColor(5, 92, 121);
+  doc.setDrawColor(1, 82, 109);
   doc.setLineWidth(1.2);
   doc.line(M, y, W - M, y);
   y += 22;
@@ -572,7 +572,7 @@ export function buildDynamicQuotationPdf(quotation) {
   scopeSections.forEach((sec, idx) => {
     checkPageBreak(65);
 
-    doc.setTextColor(5, 92, 121);
+    doc.setTextColor(1, 82, 109);
     doc.setFont("times", "bold");
     doc.setFontSize(14);
     doc.text(formatSectionHeading(sec.title || "Section"), M, y + 12);
@@ -595,7 +595,7 @@ export function buildDynamicQuotationPdf(quotation) {
       checkPageBreak(splitText.length * 13 + 6);
 
       if (isBullet) {
-        doc.setFillColor(5, 92, 121);
+        doc.setFillColor(1, 82, 109);
         doc.circle(M + 8, y + 6, 2, "F");
         splitText.forEach((t, i) => {
           doc.text(t, M + 18, y + 9 + i * 13);
@@ -617,7 +617,7 @@ export function buildDynamicQuotationPdf(quotation) {
   if (timelineItems.length > 0) {
     checkPageBreak(90);
 
-    doc.setTextColor(5, 92, 121);
+    doc.setTextColor(1, 82, 109);
     doc.setFont("times", "bold");
     doc.setFontSize(14);
     doc.text(formatSectionHeading("Features & Project Timeline"), M, y + 12);
@@ -627,7 +627,7 @@ export function buildDynamicQuotationPdf(quotation) {
     const tColAct = 255;
     const tColTime = contentW - tColPhase - tColAct;
 
-    doc.setFillColor(5, 92, 121);
+    doc.setFillColor(1, 82, 109);
     doc.rect(M, y, contentW, 22, "F");
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(8.5);
@@ -670,7 +670,7 @@ export function buildDynamicQuotationPdf(quotation) {
   if (inclusions.length > 0) {
     checkPageBreak(70);
 
-    doc.setTextColor(5, 92, 121);
+    doc.setTextColor(1, 82, 109);
     doc.setFont("times", "bold");
     doc.setFontSize(14);
     doc.text(formatSectionHeading("Standard Deliverables & Inclusions"), M, y + 12);
@@ -685,7 +685,7 @@ export function buildDynamicQuotationPdf(quotation) {
       const splitText = doc.splitTextToSize(clean, contentW - 24);
       checkPageBreak(splitText.length * 13 + 6);
 
-      doc.setFillColor(5, 92, 121);
+      doc.setFillColor(1, 82, 109);
       doc.circle(M + 8, y + 6, 2.5, "F");
       splitText.forEach((t, i) => {
         doc.text(t, M + 18, y + 9 + i * 12);
@@ -701,7 +701,7 @@ export function buildDynamicQuotationPdf(quotation) {
   // ═══════════════════════════════════════════════════════════════
   checkPageBreak(120);
 
-  doc.setTextColor(5, 92, 121);
+  doc.setTextColor(1, 82, 109);
   doc.setFont("times", "bold");
   doc.setFontSize(14);
   doc.text(formatSectionHeading("Bank Account Details"), M, y + 12);
@@ -756,7 +756,7 @@ export function buildDynamicQuotationPdf(quotation) {
   if (raw.terms_conditions) {
     checkPageBreak(80);
 
-    doc.setTextColor(5, 92, 121);
+    doc.setTextColor(1, 82, 109);
     doc.setFont("times", "bold");
     doc.setFontSize(14);
     doc.text("Terms & Commercial Conditions", M, y + 12);
@@ -813,7 +813,7 @@ export function buildDynamicQuotationPdf(quotation) {
 
   doc.setFont("times", "bold");
   doc.setFontSize(9.5);
-  doc.setTextColor(5, 92, 121);
+  doc.setTextColor(1, 82, 109);
   doc.text("Authorized Signatory", M + halfW + 12, y + 32);
 
   doc.setFont("times", "normal");
@@ -1043,15 +1043,12 @@ export function buildInvoicePdf(sale, customerName = null, options = {}) {
   const taxableAmount = totalRounded - gstTotal;
   const invoiceAmount = (amount) => `${Number(amount || 0).toLocaleString("en-IN")}`;
 
-  // Dark teal theme (matches reference)
-  const tealR = 5, tealG = 92, tealB = 121;
-
   // Helper: draw bordered cell
   const drawCell = (x, cy, w, h, opts = {}) => {
     doc.setDrawColor(0, 0, 0);
     doc.setLineWidth(0.5);
     if (opts.fill) {
-      doc.setFillColor(...(opts.fillColor || [5, 92, 121]));
+      doc.setFillColor(...(opts.fillColor || [1, 82, 109]));
       doc.rect(x, cy, w, h, "FD");
     } else {
       doc.rect(x, cy, w, h, "S");
@@ -1063,7 +1060,7 @@ export function buildInvoicePdf(sale, customerName = null, options = {}) {
   // ═══════════════════════════════════════════════════════════════
   y = M;
   const titleH = 22;
-  drawCell(M, y, contentW, titleH, { fill: true, fillColor: [5, 92, 121] });
+  drawCell(M, y, contentW, titleH, { fill: true, fillColor: [1, 82, 109] });
   doc.setFont("times", "bold");
   doc.setFontSize(11);
   doc.setTextColor(255, 255, 255);
@@ -1087,7 +1084,7 @@ export function buildInvoicePdf(sale, customerName = null, options = {}) {
   const compH = 68;
   drawCell(M, y, contentW, compH);
 
-  doc.setTextColor(5, 92, 121);
+  doc.setTextColor(1, 82, 109);
   doc.setFont("times", "bold");
   doc.setFontSize(16);
   doc.text("QIRO TECH INNOVATION PVT. LTD.", W / 2, y + 22, { align: "center" });

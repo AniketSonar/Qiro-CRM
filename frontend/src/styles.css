@@ -6,8 +6,8 @@
 
 /*
  * QIRO CRM design system.
- * Light, airy sky-blue workspace with a soft blue rail.
- * All colors are oklch tokens. Never hardcode colors in components.
+ * Teal brand palette with a soft tinted rail.
+ * Keep brand colors in these shared tokens, not in components.
  */
 
 @theme inline {
@@ -80,9 +80,9 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.32 0.03 250);
 
-  --primary: oklch(0.72 0.135 229);
-  --primary-foreground: oklch(0.99 0.005 220);
-  --primary-soft: oklch(0.94 0.035 224);
+  --primary: #01526d;
+  --primary-foreground: #ffffff;
+  --primary-soft: color-mix(in oklab, #01526d 10%, white);
 
   --secondary: oklch(0.955 0.02 224);
   --secondary-foreground: oklch(0.42 0.04 250);
@@ -90,8 +90,8 @@
   --muted: oklch(0.955 0.018 224);
   --muted-foreground: oklch(0.58 0.024 245);
 
-  --accent: oklch(0.93 0.038 224);
-  --accent-foreground: oklch(0.4 0.09 229);
+  --accent: color-mix(in oklab, #01526d 10%, white);
+  --accent-foreground: #01526d;
 
   --destructive: oklch(0.66 0.16 22);
   --destructive-foreground: oklch(0.99 0.005 220);
@@ -104,35 +104,31 @@
   --warning-foreground: oklch(0.32 0.05 60);
   --warning-soft: oklch(0.965 0.045 82);
 
-  --info: oklch(0.72 0.135 229);
-  --info-soft: oklch(0.93 0.038 224);
+  --info: #01526d;
+  --info-soft: color-mix(in oklab, #01526d 10%, white);
 
   --border: oklch(0.9 0.024 224);
   --input: oklch(0.9 0.024 224);
-  --ring: oklch(0.72 0.135 229);
+  --ring: #01526d;
 
-  --chart-1: oklch(0.72 0.135 229);
+  --chart-1: #01526d;
   --chart-2: oklch(0.72 0.095 178);
   --chart-3: oklch(0.68 0.11 162);
   --chart-4: oklch(0.78 0.12 72);
   --chart-5: oklch(0.65 0.105 285);
 
-  --rail: oklch(0.93 0.032 224);
-  --rail-foreground: oklch(0.32 0.06 235);
-  --rail-muted: oklch(0.52 0.045 232);
-  --rail-hover: oklch(0.88 0.045 226);
+  --rail: color-mix(in oklab, #01526d 7%, white);
+  --rail-foreground: #01526d;
+  --rail-muted: color-mix(in oklab, #01526d 72%, white);
+  --rail-hover: color-mix(in oklab, #01526d 14%, white);
 
   --gradient-rail: linear-gradient(
     185deg,
-    oklch(0.96 0.028 222) 0%,
-    oklch(0.93 0.032 224) 55%,
-    oklch(0.89 0.042 226) 100%
+    color-mix(in oklab, #01526d 4%, white) 0%,
+    color-mix(in oklab, #01526d 7%, white) 55%,
+    color-mix(in oklab, #01526d 11%, white) 100%
   );
-  --gradient-brand: linear-gradient(
-    135deg,
-    oklch(0.74 0.13 222) 0%,
-    oklch(0.78 0.11 197) 100%
-  );
+  --gradient-brand: linear-gradient(135deg, #01526d 0%, #01526d 100%);
   --gradient-surface: linear-gradient(
     150deg,
     oklch(1 0 0) 0%,
@@ -151,21 +147,25 @@
   --card-foreground: oklch(0.96 0.01 220);
   --popover: oklch(0.242 0.04 252);
   --popover-foreground: oklch(0.96 0.01 220);
-  --primary: oklch(0.68 0.115 200);
-  --primary-foreground: oklch(0.19 0.036 252);
-  --primary-soft: oklch(0.32 0.06 220);
+  --primary: #01526d;
+  --primary-foreground: #ffffff;
+  --primary-soft: color-mix(in oklab, #01526d 32%, var(--background));
   --secondary: oklch(0.3 0.045 252);
   --secondary-foreground: oklch(0.96 0.01 220);
   --muted: oklch(0.3 0.045 252);
   --muted-foreground: oklch(0.74 0.028 232);
-  --accent: oklch(0.32 0.06 220);
-  --accent-foreground: oklch(0.94 0.02 210);
+  --accent: color-mix(in oklab, #01526d 32%, var(--background));
+  --accent-foreground: oklch(0.82 0.08 210);
   --success-soft: oklch(0.32 0.06 162);
   --warning-soft: oklch(0.34 0.07 78);
-  --info-soft: oklch(0.32 0.06 245);
+  --info: #01526d;
+  --info-soft: color-mix(in oklab, #01526d 32%, var(--background));
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 14%);
-  --rail: oklch(0.222 0.045 252);
+  --rail: color-mix(in oklab, #01526d 12%, var(--background));
+  --rail-foreground: oklch(0.9 0.04 210);
+  --rail-muted: oklch(0.72 0.04 220);
+  --rail-hover: color-mix(in oklab, #01526d 28%, var(--background));
 }
 
 @layer base {
