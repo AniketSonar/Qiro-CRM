@@ -1,4 +1,6 @@
 const pool = require("../config/db");
+const ENGAGEMENT_STATUSES = ["LEAD_PROGRESS", "QUOTED", "INTERESTED", "NOT_INTERESTED"];
+const LEAD_TEMPERATURES = ["HOT", "WARM", "COLD"];
 
 let hasLeadDesignationColumnCache = null;
 let leadExtraColumnsReady = false;
@@ -54,14 +56,26 @@ const createLead = async (req, res) => {
             amount,
             source_id,
             status,
+            engagement_status,
+            temperature,
             assigned_to,
             notes
         } = req.body;
 
         const leadAmount = amount === undefined || amount === "" ? null : Number(amount);
+        const engagementStatus = String(engagement_status || "LEAD_PROGRESS").toUpperCase().replace(/\s+/g, "_");
+        const leadTemperature = temperature && String(temperature).toUpperCase() !== "AUTO"
+            ? String(temperature).toUpperCase()
+            : null;
         const finalAssignedTo = String(req.user.role).toUpperCase() === "SALES_PERSON"
             ? req.user.id
             : assigned_to || null;
+        if (!ENGAGEMENT_STATUSES.includes(engagementStatus)) {
+            return res.status(400).json({ success: false, message: "Invalid lead engagement status" });
+        }
+        if (leadTemperature && !LEAD_TEMPERATURES.includes(leadTemperature)) {
+            return res.status(400).json({ success: false, message: "Temperature must be Hot, Warm or Cold" });
+        }
         if (leadAmount !== null && (!Number.isFinite(leadAmount) || leadAmount < 0)) {
             return res.status(400).json({
                 success: false,
@@ -130,12 +144,14 @@ const createLead = async (req, res) => {
                     amount,
                     source_id,
                     status,
+                    engagement_status,
+                    temperature,
                     assigned_to,
                     notes
                 )
                 VALUES (
-                    $1, $2, $3, $4, $5, $6,
-                    $7, $8, $9, $10, $11, $12, $13
+                    $1, $2, $3, $4, $5, $6, $7,
+                    $8, $9, $10, $11, $12, $13, $14, $15
                 )
                 RETURNING *`,
                 [
@@ -150,6 +166,8 @@ const createLead = async (req, res) => {
                     leadAmount,
                     source_id || null,
                     status || "NEW",
+                    engagementStatus,
+                    leadTemperature,
                     finalAssignedTo,
                     notes?.trim() || null
                 ]
@@ -166,12 +184,14 @@ const createLead = async (req, res) => {
                     amount,
                     source_id,
                     status,
+                    engagement_status,
+                    temperature,
                     assigned_to,
                     notes
                 )
                 VALUES (
-                    $1, $2, $3, $4, $5, $6,
-                    $7, $8, $9, $10, $11, $12
+                    $1, $2, $3, $4, $5, $6, $7,
+                    $8, $9, $10, $11, $12, $13, $14
                 )
                 RETURNING *`,
                 [
@@ -185,6 +205,8 @@ const createLead = async (req, res) => {
                     leadAmount,
                     source_id || null,
                     status || "NEW",
+                    engagementStatus,
+                    leadTemperature,
                     finalAssignedTo,
                     notes?.trim() || null
                 ]
@@ -309,6 +331,8 @@ const getLeads = async (req, res) => {
                 ${designationSelect}
                 l.amount,
                 l.status,
+                l.engagement_status,
+                l.temperature,
                 l.notes,
                 l.created_at,
                 l.updated_at,
@@ -383,6 +407,8 @@ const getLeadById = async (req, res) => {
                 ${designationSelect}
                 l.amount,
                 l.status,
+                l.engagement_status,
+                l.temperature,
                 l.notes,
                 l.created_at,
                 l.updated_at,
@@ -474,6 +500,8 @@ const updateLead = async (req, res) => {
             designation,
             amount,
             source_id,
+            engagement_status,
+            temperature,
             notes
         } = req.body;
 
@@ -486,7 +514,7 @@ const updateLead = async (req, res) => {
         }
 
         const existingLead = await pool.query(
-            `SELECT id FROM leads WHERE id = $1`,
+            `SELECT id, engagement_status, temperature FROM leads WHERE id = $1`,
             [id]
         );
 
@@ -495,6 +523,21 @@ const updateLead = async (req, res) => {
                 success: false,
                 message: "Lead not found"
             });
+        }
+
+        const engagementStatus = String(
+            engagement_status ?? existingLead.rows[0].engagement_status ?? "LEAD_PROGRESS"
+        ).toUpperCase().replace(/\s+/g, "_");
+        const leadTemperature = temperature === undefined
+            ? existingLead.rows[0].temperature
+            : (temperature && String(temperature).toUpperCase() !== "AUTO"
+                ? String(temperature).toUpperCase()
+                : null);
+        if (!ENGAGEMENT_STATUSES.includes(engagementStatus)) {
+            return res.status(400).json({ success: false, message: "Invalid lead engagement status" });
+        }
+        if (leadTemperature && !LEAD_TEMPERATURES.includes(leadTemperature)) {
+            return res.status(400).json({ success: false, message: "Temperature must be Hot, Warm or Cold" });
         }
 
         if (!first_name) {
@@ -538,8 +581,10 @@ const updateLead = async (req, res) => {
                                                     amount = $9,
                                                     source_id = $10,
                                                     notes = $11,
+                                                    engagement_status = $12,
+                                                    temperature = $13,
                     updated_at = CURRENT_TIMESTAMP
-                                            WHERE id = $12
+                                            WHERE id = $14
                  RETURNING *`,
                 [
                     first_name.trim(),
@@ -553,6 +598,8 @@ const updateLead = async (req, res) => {
                     leadAmount,
                     source_id || null,
                     notes?.trim() || null,
+                    engagementStatus,
+                    leadTemperature,
                     id
                 ]
             )
@@ -569,8 +616,10 @@ const updateLead = async (req, res) => {
                                                     amount = $8,
                                                     source_id = $9,
                                                     notes = $10,
+                                                    engagement_status = $11,
+                                                    temperature = $12,
                     updated_at = CURRENT_TIMESTAMP
-                                            WHERE id = $11
+                                            WHERE id = $13
                  RETURNING *`,
                 [
                     first_name.trim(),
@@ -583,6 +632,8 @@ const updateLead = async (req, res) => {
                     leadAmount,
                     source_id || null,
                     notes?.trim() || null,
+                    engagementStatus,
+                    leadTemperature,
                     id
                 ]
             );

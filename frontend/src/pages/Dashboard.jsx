@@ -1,13 +1,18 @@
 import { Link } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
-import { api } from "../lib/api";
+import { useState } from "react";
 import { useAuth } from "../lib/auth";
 import {
   Area,
   AreaChart,
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -17,7 +22,7 @@ import { ArrowRight, Phone, Mail, CalendarCheck2, StickyNote, GitBranch, Message
 import { AppShell } from "../components/crm/AppShell";
 import { Chip, Panel, StatCard, stageTone, statusTone, Avatar, initialsOf } from "../components/crm/ui-bits";
 import { currency } from "../lib/crm-data";
-import { useAgenda, useActivities, useDashboard } from "../lib/crm-store";
+import { useAgenda, useActivities, useDashboard, useSalespersonDashboard } from "../lib/crm-store";
 const activityIcon = {
   Call: Phone,
   Email: Mail,
@@ -33,83 +38,193 @@ const toneRing = {
   warning: "bg-warning-soft text-warning-foreground",
   muted: "bg-muted text-muted-foreground"
 };
+
+const temperatureColors = {
+  Hot: "var(--color-destructive)",
+  Warm: "var(--color-warning)",
+  Cold: "var(--color-info)"
+};
+
+function SalespersonDashboard({ userId }) {
+  const [period, setPeriod] = useState("weekly");
+  const { data, loading, error } = useSalespersonDashboard(period, userId);
+  const kpis = data?.kpis ?? {
+    monthlyTarget: 0,
+    achievedTarget: 0,
+    pendingTarget: 0,
+    currentSalary: 0,
+    activeLeads: 0,
+    quotedCount: 0,
+    quotedValue: 0
+  };
+  const leadTrends = Array.isArray(data?.leadTrends) ? data.leadTrends : [];
+  const temperatureBreakdown = Array.isArray(data?.temperatureBreakdown)
+    ? data.temperatureBreakdown
+    : [
+        { temperature: "Hot", count: 0, percentage: 0 },
+        { temperature: "Warm", count: 0, percentage: 0 },
+        { temperature: "Cold", count: 0, percentage: 0 }
+      ];
+  const stats = [
+    { label: "Monthly Target", value: currency(kpis.monthlyTarget) },
+    { label: "Achieved Target", value: currency(kpis.achievedTarget) },
+    { label: "Pending Target", value: currency(kpis.pendingTarget) },
+    { label: "Current Salary", value: currency(kpis.currentSalary) },
+    { label: "Active Leads", value: String(kpis.activeLeads) },
+    {
+      label: "Quoted",
+      value: String(kpis.quotedCount),
+      hint: `${currency(kpis.quotedValue)} sent this month`
+    }
+  ];
+  const hasTrendData = leadTrends.some((row) =>
+    row.leadProgress || row.quoted || row.interested || row.notInterested
+  );
+  const hasTemperatureData = temperatureBreakdown.some((row) => row.count > 0);
+
+  return (
+    <div className="space-y-6">
+      {error && (
+        <p role="status" className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
+          Dashboard data is unavailable. Showing zero values until the service reconnects.
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        {stats.map((stat) => <StatCard key={stat.label} {...stat} />)}
+      </div>
+      {loading && (
+        <p role="status" className="text-sm text-muted-foreground">Loading your sales dashboard…</p>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel
+          title="Lead progress & status trends"
+          description="Lead activity grouped by time period"
+          action={
+            <div className="flex items-center rounded-lg border border-border p-0.5">
+              {["weekly", "monthly"].map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={period === option}
+                  onClick={() => setPeriod(option)}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                    period === option
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          {hasTrendData ? (
+            <div className="h-[280px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={leadTrends} margin={{ top: 8, right: 12, bottom: 4, left: -18 }}>
+                  <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Legend />
+                  <Line type="monotone" dataKey="leadProgress" name="Lead Progress" stroke="var(--color-chart-1)" strokeWidth={2.5} dot={false} />
+                  <Line type="monotone" dataKey="quoted" name="Quoted" stroke="var(--color-chart-2)" strokeWidth={2.5} dot={false} />
+                  <Line type="monotone" dataKey="interested" name="Interested" stroke="var(--color-chart-3)" strokeWidth={2.5} dot={false} />
+                  <Line type="monotone" dataKey="notInterested" name="Not Interested" stroke="var(--color-chart-4)" strokeWidth={2.5} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[280px] place-items-center text-sm text-muted-foreground">
+              No lead activity for this period yet.
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Lead temperature" description="Distribution of your assigned leads">
+          {hasTemperatureData ? (
+            <div className="h-[280px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={temperatureBreakdown}
+                    dataKey="count"
+                    nameKey="temperature"
+                    cx="50%"
+                    cy="48%"
+                    outerRadius="72%"
+                    label={({ name, payload }) => `${name}: ${payload.percentage}%`}
+                    labelLine={false}
+                  >
+                    {temperatureBreakdown.map((entry) => (
+                      <Cell key={entry.temperature} fill={temperatureColors[entry.temperature]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value, name, item) => [
+                      `${value} (${item.payload.percentage}%)`,
+                      name
+                    ]}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[280px] place-items-center text-sm text-muted-foreground">
+              No assigned leads to categorize yet.
+            </div>
+          )}
+          <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {temperatureBreakdown.map((row) => (
+              <span key={row.temperature}>{row.temperature}: {row.count} ({row.percentage}%)</span>
+            ))}
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const { kpis, leads, followUps, revenueTrend, sourceSplit, stageFunnel } = useDashboard();
   const { data: activities } = useActivities();
   const { agenda } = useAgenda();
   const isSalesPerson = String(user?.role ?? "").toUpperCase() === "SALES_PERSON";
-  const [salaryState, setSalaryState] = useState(null);
-  const [salaryLoading, setSalaryLoading] = useState(false);
 
-  useEffect(() => {
-    if (!isSalesPerson || !user?.id) {
-      setSalaryState(null);
-      return undefined;
-    }
-
-    let alive = true;
-    setSalaryLoading(true);
-
-    api
-      .get(`/salaries/${user.id}`)
-      .then((response) => {
-        if (!alive) return;
-        const data = response?.data ?? {};
-        const profile = data.profile ?? {};
-        const targetAmount = Number(data.targetAmount ?? profile.target_amount ?? 0);
-        const achievedSales = Number(data.achievedSales ?? 0);
-        const targetBonus = Number(data.targetBonus ?? 0);
-        const salaryBase = Number(profile.basic_salary ?? 0) + Number(profile.allowances ?? 0) + Number(profile.bonus ?? 0) + Number(profile.incentive ?? 0) + targetBonus - Number(profile.deductions ?? 0);
-        setSalaryState({
-          targetAmount,
-          achievedSales,
-          targetBonus,
-          netSalary: Math.max(0, salaryBase)
-        });
-      })
-      .catch(() => {
-        if (!alive) return;
-        setSalaryState(null);
-      })
-      .finally(() => {
-        if (alive) setSalaryLoading(false);
-      });
-
-    return () => {
-      alive = false;
-    };
-  }, [isSalesPerson, user?.id]);
-
-  const salesKpis = useMemo(() => {
-    if (!isSalesPerson || !salaryState) return [];
-    const targetAmount = salaryState.targetAmount || 0;
-    const achievedSales = salaryState.achievedSales || 0;
-    const targetProgress = targetAmount > 0 ? Math.min(100, Math.round((achievedSales / targetAmount) * 100)) : 0;
-
-    return [
-      {
-        label: "Monthly target",
-        value: currency(targetAmount),
-        delta: targetAmount > 0 && achievedSales >= targetAmount ? "Reached" : `${currency(Math.max(0, targetAmount - achievedSales))} left`,
-        trend: achievedSales >= targetAmount ? "up" : "down",
-        hint: `${currency(achievedSales)} closed`
-      },
-      {
-        label: "Current salary",
-        value: currency(salaryState.netSalary),
-        delta: salaryState.targetBonus > 0 ? `+${currency(salaryState.targetBonus)} bonus` : "No target bonus",
-        trend: "up",
-        hint: `${targetProgress}% target progress`
-      }
-    ];
-  }, [isSalesPerson, salaryState]);
-
-  const maxSource = Math.max(...sourceSplit.map((s) => s.value));
+  const maxSource = Math.max(0, ...sourceSplit.map((s) => s.value));
   const topStageCount = stageFunnel[0]?.count ?? 1;
   return <AppShell
     title={user?.name ? `Welcome, ${user.name.split(" ")[0]}` : "Welcome"}
-    subtitle={`${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${followUps.filter((f) => f.status === "Today" || f.status === "Overdue").length} follow-ups need you today`}
+    subtitle={isSalesPerson
+      ? "Your targets, leads, and quotation activity"
+      : `${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${followUps.filter((f) => f.status === "Today" || f.status === "Overdue").length} follow-ups need you today`}
     actions={<>
           <Link
       to="/pipeline"
@@ -119,16 +234,10 @@ export default function Dashboard() {
           </Link>
         </>}
   >
+      {isSalesPerson ? <SalespersonDashboard userId={user?.id} /> : <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {salesKpis.length > 0 && salesKpis.map((k) => <StatCard key={k.label} {...k} />)}
         {kpis.map((k) => <StatCard key={k.label} {...k} />)}
       </div>
-
-      {isSalesPerson && salaryLoading && (
-        <div className="mt-3 rounded-xl border border-dashed border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
-          Loading target and salary details…
-        </div>
-      )}
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Panel
@@ -337,5 +446,6 @@ export default function Dashboard() {
           </ul>
         </Panel>
       </div>
+      </>}
     </AppShell>;
 }

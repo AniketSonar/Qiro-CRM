@@ -3,7 +3,13 @@ const cors = require("cors");
 require("dotenv").config();
 
 const pool = require("./config/db");
-const { initSalarySchema, initQuotationSchema, initSalesGstSchema, initTimezoneSchema } = require("./config/db");
+const {
+    initSalarySchema,
+    initSalespersonDashboardSchema,
+    initQuotationSchema,
+    initSalesGstSchema,
+    initTimezoneSchema
+} = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
@@ -102,6 +108,7 @@ app.use((error, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 initSalarySchema()
+    .then(() => initSalespersonDashboardSchema())
     .then(() => initQuotationSchema())
     .then(() => initSalesGstSchema())
     .then(() => initTimezoneSchema())
