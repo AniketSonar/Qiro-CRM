@@ -117,17 +117,10 @@
   --chart-4: oklch(0.78 0.12 72);
   --chart-5: oklch(0.65 0.105 285);
 
-  --rail: color-mix(in oklab, #01526d 7%, white);
-  --rail-foreground: #01526d;
-  --rail-muted: color-mix(in oklab, #01526d 72%, white);
-  --rail-hover: color-mix(in oklab, #01526d 14%, white);
-
-  --gradient-rail: linear-gradient(
-    185deg,
-    color-mix(in oklab, #01526d 4%, white) 0%,
-    color-mix(in oklab, #01526d 7%, white) 55%,
-    color-mix(in oklab, #01526d 11%, white) 100%
-  );
+  --rail: #01526d;
+  --rail-foreground: #ffffff;
+  --rail-muted: color-mix(in oklab, #01526d 24%, white);
+  --rail-hover: color-mix(in oklab, #01526d 80%, white);
   --gradient-brand: linear-gradient(135deg, #01526d 0%, color-mix(in oklab, #01526d 92%, white) 100%);
   --gradient-surface: linear-gradient(
     150deg,
@@ -165,10 +158,10 @@
   --chart-2: oklch(0.68 0.09 190);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 14%);
-  --rail: color-mix(in oklab, #01526d 12%, var(--background));
-  --rail-foreground: oklch(0.9 0.04 210);
-  --rail-muted: oklch(0.72 0.04 210);
-  --rail-hover: color-mix(in oklab, #01526d 28%, var(--background));
+  --rail: #01526d;
+  --rail-foreground: #ffffff;
+  --rail-muted: color-mix(in oklab, #01526d 24%, white);
+  --rail-hover: color-mix(in oklab, #01526d 80%, white);
 }
 
 @layer base {
@@ -193,7 +186,7 @@
 }
 
 @utility rail-surface {
-  background-image: var(--gradient-rail);
+  background-color: var(--rail);
 }
 
 @utility rail-scroll {

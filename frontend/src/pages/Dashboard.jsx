@@ -40,9 +40,9 @@ const toneRing = {
 };
 
 const temperatureColors = {
-  Hot: "var(--color-destructive)",
-  Warm: "var(--color-warning)",
-  Cold: "var(--color-info)"
+  Hot: "var(--color-primary)",
+  Warm: "color-mix(in oklab, var(--color-primary) 78%, white)",
+  Cold: "color-mix(in oklab, var(--color-primary) 56%, white)"
 };
 
 function SalespersonDashboard({
