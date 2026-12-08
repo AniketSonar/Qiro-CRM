@@ -73,22 +73,22 @@
 :root {
   --radius: 0.875rem;
 
-  --background: oklch(0.975 0.014 224);
-  --foreground: oklch(0.32 0.03 250);
+  --background: color-mix(in oklab, #01526d 3%, white);
+  --foreground: oklch(0.32 0.03 220);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.32 0.03 250);
+  --card-foreground: oklch(0.32 0.03 220);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.32 0.03 250);
+  --popover-foreground: oklch(0.32 0.03 220);
 
   --primary: #01526d;
   --primary-foreground: #ffffff;
   --primary-soft: color-mix(in oklab, #01526d 10%, white);
 
-  --secondary: oklch(0.955 0.02 224);
-  --secondary-foreground: oklch(0.42 0.04 250);
+  --secondary: color-mix(in oklab, #01526d 5%, white);
+  --secondary-foreground: oklch(0.42 0.04 220);
 
-  --muted: oklch(0.955 0.018 224);
-  --muted-foreground: oklch(0.58 0.024 245);
+  --muted: color-mix(in oklab, #01526d 5%, white);
+  --muted-foreground: oklch(0.52 0.024 220);
 
   --accent: color-mix(in oklab, #01526d 10%, white);
   --accent-foreground: #01526d;
@@ -107,12 +107,12 @@
   --info: #01526d;
   --info-soft: color-mix(in oklab, #01526d 10%, white);
 
-  --border: oklch(0.9 0.024 224);
-  --input: oklch(0.9 0.024 224);
+  --border: color-mix(in oklab, #01526d 12%, #d9e1e3);
+  --input: color-mix(in oklab, #01526d 12%, #d9e1e3);
   --ring: #01526d;
 
   --chart-1: #01526d;
-  --chart-2: oklch(0.72 0.095 178);
+  --chart-2: color-mix(in oklab, #01526d 68%, #65b6a7);
   --chart-3: oklch(0.68 0.11 162);
   --chart-4: oklch(0.78 0.12 72);
   --chart-5: oklch(0.65 0.105 285);
@@ -128,43 +128,46 @@
     color-mix(in oklab, #01526d 7%, white) 55%,
     color-mix(in oklab, #01526d 11%, white) 100%
   );
-  --gradient-brand: linear-gradient(135deg, #01526d 0%, #01526d 100%);
+  --gradient-brand: linear-gradient(135deg, #01526d 0%, color-mix(in oklab, #01526d 92%, white) 100%);
   --gradient-surface: linear-gradient(
     150deg,
     oklch(1 0 0) 0%,
-    oklch(0.99 0.008 220) 100%
+    color-mix(in oklab, #01526d 2%, white) 100%
   );
 
-  --shadow-card: 0 1px 2px oklch(0.35 0.05 250 / 0.04), 0 8px 24px oklch(0.35 0.05 250 / 0.05);
-  --shadow-float: 0 18px 44px oklch(0.35 0.05 250 / 0.1);
+  --shadow-card: 0 1px 2px oklch(0.35 0.05 220 / 0.04), 0 8px 24px oklch(0.35 0.05 220 / 0.05);
+  --shadow-float: 0 18px 44px oklch(0.35 0.05 220 / 0.1);
   --shadow-inset-line: inset 0 1px 0 oklch(1 0 0 / 0.06);
 }
 
 .dark {
-  --background: oklch(0.19 0.036 252);
-  --foreground: oklch(0.96 0.01 220);
-  --card: oklch(0.242 0.04 252);
-  --card-foreground: oklch(0.96 0.01 220);
-  --popover: oklch(0.242 0.04 252);
-  --popover-foreground: oklch(0.96 0.01 220);
+  --background: oklch(0.19 0.025 220);
+  --foreground: oklch(0.96 0.01 210);
+  --card: oklch(0.242 0.03 220);
+  --card-foreground: oklch(0.96 0.01 210);
+  --popover: oklch(0.242 0.03 220);
+  --popover-foreground: oklch(0.96 0.01 210);
   --primary: #01526d;
   --primary-foreground: #ffffff;
   --primary-soft: color-mix(in oklab, #01526d 32%, var(--background));
-  --secondary: oklch(0.3 0.045 252);
-  --secondary-foreground: oklch(0.96 0.01 220);
-  --muted: oklch(0.3 0.045 252);
-  --muted-foreground: oklch(0.74 0.028 232);
+  --ring: oklch(0.72 0.1 210);
+  --secondary: oklch(0.3 0.035 220);
+  --secondary-foreground: oklch(0.96 0.01 210);
+  --muted: oklch(0.3 0.035 220);
+  --muted-foreground: oklch(0.74 0.028 220);
   --accent: color-mix(in oklab, #01526d 32%, var(--background));
   --accent-foreground: oklch(0.82 0.08 210);
   --success-soft: oklch(0.32 0.06 162);
   --warning-soft: oklch(0.34 0.07 78);
-  --info: #01526d;
+  --info: oklch(0.78 0.1 210);
   --info-soft: color-mix(in oklab, #01526d 32%, var(--background));
+  --chart-1: oklch(0.76 0.11 210);
+  --chart-2: oklch(0.68 0.09 190);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 14%);
   --rail: color-mix(in oklab, #01526d 12%, var(--background));
   --rail-foreground: oklch(0.9 0.04 210);
-  --rail-muted: oklch(0.72 0.04 220);
+  --rail-muted: oklch(0.72 0.04 210);
   --rail-hover: color-mix(in oklab, #01526d 28%, var(--background));
 }
 

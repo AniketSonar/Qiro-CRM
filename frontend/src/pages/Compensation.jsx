@@ -289,7 +289,7 @@ export default function Compensation() {
                           ? "bg-gradient-to-r from-emerald-500 to-teal-400"
                           : completion >= 80
                           ? "bg-gradient-to-r from-amber-500 to-orange-400"
-                          : "bg-gradient-to-r from-primary to-sky-400"
+                          : "brand-surface"
                       }`}
                       style={{ width: `${Math.min(completion, 100)}%` }}
                     />
