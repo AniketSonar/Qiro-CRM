@@ -92,6 +92,78 @@ const initSalarySchema = async () => {
 
 module.exports.initSalarySchema = initSalarySchema;
 
+const initSalespersonDashboardSchema = async () => {
+    await pool.query(`
+        ALTER TABLE leads
+            ADD COLUMN IF NOT EXISTS temperature VARCHAR(10),
+            ADD COLUMN IF NOT EXISTS engagement_status VARCHAR(20) NOT NULL DEFAULT 'LEAD_PROGRESS';
+        ALTER TABLE quotations
+            ADD COLUMN IF NOT EXISTS sent_at TIMESTAMP WITH TIME ZONE;
+
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint WHERE conname = 'leads_temperature_check'
+            ) THEN
+                ALTER TABLE leads
+                    ADD CONSTRAINT leads_temperature_check
+                    CHECK (temperature IS NULL OR UPPER(temperature) IN ('HOT', 'WARM', 'COLD'));
+            END IF;
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint WHERE conname = 'leads_engagement_status_check'
+            ) THEN
+                ALTER TABLE leads
+                    ADD CONSTRAINT leads_engagement_status_check
+                    CHECK (UPPER(engagement_status) IN ('LEAD_PROGRESS', 'QUOTED', 'INTERESTED', 'NOT_INTERESTED'));
+            END IF;
+        END $$;
+
+        UPDATE quotations
+        SET sent_at = COALESCE(email_sent_at, updated_at, created_at, CURRENT_TIMESTAMP)
+        WHERE UPPER(status) = 'SENT' AND sent_at IS NULL;
+
+        CREATE TABLE IF NOT EXISTS lead_engagement_history (
+            id SERIAL PRIMARY KEY,
+            lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+            assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            engagement_status VARCHAR(20) NOT NULL
+                CHECK (engagement_status IN ('LEAD_PROGRESS', 'QUOTED', 'INTERESTED', 'NOT_INTERESTED')),
+            changed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS lead_engagement_history_owner_time_idx
+            ON lead_engagement_history (assigned_to, changed_at);
+
+        CREATE OR REPLACE FUNCTION record_lead_engagement_change()
+        RETURNS TRIGGER AS $$
+        BEGIN
+            IF TG_OP = 'UPDATE' THEN
+                IF OLD.engagement_status IS NOT DISTINCT FROM NEW.engagement_status
+                    AND OLD.assigned_to IS NOT DISTINCT FROM NEW.assigned_to THEN
+                    RETURN NEW;
+                END IF;
+            END IF;
+            INSERT INTO lead_engagement_history (lead_id, assigned_to, engagement_status, changed_at)
+            VALUES (NEW.id, NEW.assigned_to, UPPER(NEW.engagement_status), CURRENT_TIMESTAMP);
+            RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql;
+
+        DROP TRIGGER IF EXISTS leads_record_engagement_change ON leads;
+        CREATE TRIGGER leads_record_engagement_change
+            AFTER INSERT OR UPDATE ON leads
+            FOR EACH ROW EXECUTE FUNCTION record_lead_engagement_change();
+
+        INSERT INTO lead_engagement_history (lead_id, assigned_to, engagement_status, changed_at)
+        SELECT l.id, l.assigned_to, UPPER(l.engagement_status), COALESCE(l.created_at, CURRENT_TIMESTAMP)
+        FROM leads l
+        WHERE NOT EXISTS (
+            SELECT 1 FROM lead_engagement_history h WHERE h.lead_id = l.id
+        );
+    `);
+};
+
+module.exports.initSalespersonDashboardSchema = initSalespersonDashboardSchema;
+
 /**
  * Adds GST-mode + invoice-conversion tracking columns to the quotations table.
  * Safe to run repeatedly (IF NOT EXISTS guards on every column).

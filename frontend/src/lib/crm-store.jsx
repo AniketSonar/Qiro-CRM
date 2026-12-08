@@ -51,23 +51,23 @@ const subscribers = new Set();
 const requestCache = new Map();
 const inflight = new Map();
 
-function fetchCached(path) {
-  if (requestCache.has(path)) return Promise.resolve(requestCache.get(path));
-  if (inflight.has(path)) return inflight.get(path);
+function fetchCached(path, cacheKey = path) {
+  if (requestCache.has(cacheKey)) return Promise.resolve(requestCache.get(cacheKey));
+  if (inflight.has(cacheKey)) return inflight.get(cacheKey);
 
   const request = api
     .get(path)
     .then((res) => {
-      requestCache.set(path, res);
-      inflight.delete(path);
+      requestCache.set(cacheKey, res);
+      inflight.delete(cacheKey);
       return res;
     })
     .catch((error) => {
-      inflight.delete(path);
+      inflight.delete(cacheKey);
       throw error;
     });
 
-  inflight.set(path, request);
+  inflight.set(cacheKey, request);
   return request;
 }
 
@@ -79,7 +79,7 @@ export function invalidate() {
 }
 
 /** Fetches on mount and after any mutation; demo rows only if the call fails. */
-function useApi(path, mapper, fallback) {
+function useApi(path, mapper, fallback, cacheKey = path) {
   const [state, setState] = useState({ data: [], loading: true, error: null, live: false });
   const [v, setV] = useState(version);
 
@@ -92,7 +92,7 @@ function useApi(path, mapper, fallback) {
   useEffect(() => {
     let alive = true;
     setState((prev) => ({ ...prev, loading: true }));
-    fetchCached(path)
+    fetchCached(path, cacheKey)
       .then((res) => {
         if (!alive) return;
         setState({ data: mapper(res), loading: false, error: null, live: true });
@@ -105,7 +105,7 @@ function useApi(path, mapper, fallback) {
     return () => {
       alive = false;
     };
-  }, [path, v]);
+  }, [path, v, cacheKey]);
 
   return { ...state, refresh: invalidate };
 }
@@ -305,6 +305,39 @@ export const useNotifications = () =>
 export const useSalaries = () => useApi("/salaries", (res) => res?.data ?? [], []);
 export const useMySalary = () => useApi("/salaries/my", (res) => res?.data ?? null, null);
 export const useQuotations = () => useApi("/quotations", (res) => res?.data ?? [], []);
+const emptySalespersonDashboard = {
+  period: "weekly",
+  kpis: {
+    monthlyTarget: 0,
+    achievedTarget: 0,
+    pendingTarget: 0,
+    currentSalary: 0,
+    activeLeads: 0,
+    quotedCount: 0,
+    quotedValue: 0
+  },
+  leadTrends: [],
+  temperatureBreakdown: [
+    { temperature: "Hot", count: 0, percentage: 0 },
+    { temperature: "Warm", count: 0, percentage: 0 },
+    { temperature: "Cold", count: 0, percentage: 0 }
+  ]
+};
+export const useSalespersonDashboard = (period = "weekly", userId = "") =>
+  useApi(
+    `/dashboard/salesperson?period=${period}`,
+    (res) => ({
+      ...emptySalespersonDashboard,
+      ...res?.data,
+      kpis: { ...emptySalespersonDashboard.kpis, ...res?.data?.kpis },
+      leadTrends: Array.isArray(res?.data?.leadTrends) ? res.data.leadTrends : [],
+      temperatureBreakdown: Array.isArray(res?.data?.temperatureBreakdown)
+        ? res.data.temperatureBreakdown
+        : emptySalespersonDashboard.temperatureBreakdown
+    }),
+    emptySalespersonDashboard,
+    `/dashboard/salesperson?period=${period}&user=${userId}`
+  );
 
 /* ---------- derived views ---------- */
 

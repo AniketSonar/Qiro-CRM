@@ -37,6 +37,7 @@ const STATUSES = [
   "CONVERTED",
   "LOST"
 ];
+const ENGAGEMENT_STATUSES = ["LEAD_PROGRESS", "QUOTED", "INTERESTED", "NOT_INTERESTED"];
 
 const filters = ["All leads", "Unassigned", "New", "Qualified", "Deal done", "Lost"];
 
@@ -120,6 +121,23 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
                 {s.replace(/_/g, " ")}
               </option>
             ))}
+          </Select>
+        </Field>
+        <Field label="Engagement status">
+          <Select name="engagement_status" defaultValue={raw.engagement_status ?? "LEAD_PROGRESS"}>
+            {ENGAGEMENT_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status.replace(/_/g, " ")}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Temperature" hint="Leave on auto to derive from lead details">
+          <Select name="temperature" defaultValue={raw.temperature ?? "AUTO"}>
+            <option value="AUTO">Auto</option>
+            <option value="HOT">Hot</option>
+            <option value="WARM">Warm</option>
+            <option value="COLD">Cold</option>
           </Select>
         </Field>
         <Field label="Assign to" hint="Sales manager or sales person">

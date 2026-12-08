@@ -33,7 +33,7 @@ const TITLES = {
   "/contacts": "Contacts — Qiro CRM",
   "/activities": "Activity log — Qiro CRM",
   "/invoices": "Invoices — Qiro CRM",
-  "/compensation": "Compensation & Targets — Qiro CRM",
+  "/target": "Target — Qiro CRM",
   "/reports": "Reports — Qiro CRM",
   "/users": "Users & roles — Qiro CRM",
   "/notifications": "Notifications — Qiro CRM",
@@ -69,7 +69,8 @@ export default function App() {
         <Route path="/activities" element={<RequireAuth><Activities /></RequireAuth>} />
         <Route path="/invoices" element={<RequireAuth><Invoices /></RequireAuth>} />
         <Route path="/sales" element={<Navigate to="/invoices" replace />} />
-        <Route path="/compensation" element={<RequireAuth><Compensation /></RequireAuth>} />
+        <Route path="/target" element={<RequireAuth><Compensation /></RequireAuth>} />
+        <Route path="/compensation" element={<Navigate to="/target" replace />} />
         <Route path="/reports" element={<RequireAuth><Reports /></RequireAuth>} />
         <Route path="/users" element={<RequireAuth><RequireAdmin><Users /></RequireAdmin></RequireAuth>} />
         <Route path="/leave" element={<RequireAuth><LeaveManagement /></RequireAuth>} />

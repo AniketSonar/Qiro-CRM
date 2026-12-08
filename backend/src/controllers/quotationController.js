@@ -274,6 +274,17 @@ const createQuotation = async (req, res) => {
             breakdown.gst_mode
         ]);
 
+        if (String(status).toUpperCase() === "SENT") {
+            await pool.query(
+                `UPDATE quotations SET sent_at = COALESCE(sent_at, NOW()) WHERE id = $1`,
+                [result.rows[0].id]
+            );
+            await pool.query(
+                `UPDATE leads SET engagement_status = 'QUOTED', updated_at = NOW() WHERE id = $1`,
+                [lead_id]
+            );
+        }
+
         await pool.query(
             `UPDATE leads SET amount = $1, updated_at = NOW() WHERE id = $2`,
             [grandTotal, lead_id]
@@ -405,6 +416,17 @@ const updateQuotation = async (req, res) => {
             id
         ]);
 
+        if (String(status || existing.status).toUpperCase() === "SENT") {
+            await pool.query(
+                `UPDATE quotations SET sent_at = COALESCE(sent_at, NOW()) WHERE id = $1`,
+                [id]
+            );
+            await pool.query(
+                `UPDATE leads SET engagement_status = 'QUOTED', updated_at = NOW() WHERE id = $1`,
+                [existing.lead_id]
+            );
+        }
+
         await pool.query(
             `UPDATE leads SET amount = $1, updated_at = NOW() WHERE id = $2`,
             [grandTotal, existing.lead_id]
@@ -528,10 +550,15 @@ const sendQuotationEmail = async (req, res) => {
             `UPDATE quotations 
              SET email_sent = true, 
                  email_sent_at = NOW(), 
+                 sent_at = COALESCE(sent_at, NOW()),
                  status = 'SENT',
                  updated_at = NOW() 
              WHERE id = $1`,
             [id]
+        );
+        await pool.query(
+            `UPDATE leads SET engagement_status = 'QUOTED', updated_at = NOW() WHERE id = $1`,
+            [q.lead_id]
         );
 
         return res.status(200).json({
