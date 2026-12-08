@@ -180,7 +180,9 @@ function SalespersonDashboard({
                     cx="50%"
                     cy="48%"
                     outerRadius="72%"
-                    label={({ name, payload }) => `${name}: ${payload.percentage}%`}
+                    label={({ name, payload }) =>
+                      payload.count > 0 ? `${name}: ${payload.percentage}%` : null
+                    }
                     labelLine={false}
                   >
                     {temperatureBreakdown.map((entry) => (
