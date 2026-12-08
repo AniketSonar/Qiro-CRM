@@ -79,7 +79,7 @@ function Rail({ collapsed, onToggle, mobileOpen, onClose }) {
       )}
     >
       <div className="flex items-center gap-3 px-4 py-5">
-        <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white p-1 shadow-sm">
           <img src="/qiro_logo.png" alt="QIRO" className="size-full object-contain" />
         </span>
         {!collapsed && <div className="min-w-0 flex-1">
