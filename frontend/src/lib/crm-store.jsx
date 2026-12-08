@@ -449,6 +449,8 @@ export function useDashboard() {
       sourceSplit,
       stageFunnel,
       revenueTrend,
+      sourceLive: leads.live,
+      revenueLive: deals.live,
       repPerformance
     };
   }, [leads, deals, followUps]);

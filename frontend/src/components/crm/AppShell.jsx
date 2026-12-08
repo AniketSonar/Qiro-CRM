@@ -30,7 +30,6 @@ const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/agenda", label: "Agenda", icon: CalendarClock },
   { to: "/pipeline", label: "Pipeline", icon: GitBranch },
-  { to: "/leads?new=1", label: "Capture", icon: Plus },
   { to: "/leads", label: "Leads", icon: Target },
   { to: "/follow-ups", label: "Follow-up", icon: Clock, badgeKey: "followUps" },
   { to: "/quotations", label: "Quotation", icon: FileText },

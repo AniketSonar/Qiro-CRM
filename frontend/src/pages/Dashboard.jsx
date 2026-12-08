@@ -45,7 +45,13 @@ const temperatureColors = {
   Cold: "var(--color-info)"
 };
 
-function SalespersonDashboard({ userId }) {
+function SalespersonDashboard({
+  userId,
+  revenueTrend,
+  sourceSplit,
+  revenueLive,
+  sourceLive
+}) {
   const [period, setPeriod] = useState("weekly");
   const { data, loading, error } = useSalespersonDashboard(period, userId);
   const kpis = data?.kpis ?? {
@@ -81,11 +87,13 @@ function SalespersonDashboard({ userId }) {
     row.leadProgress || row.quoted || row.interested || row.notInterested
   );
   const hasTemperatureData = temperatureBreakdown.some((row) => row.count > 0);
+  const hasRevenueData = revenueTrend.some((row) => row.won > 0 || row.pipeline > 0);
+  const hasSourceData = sourceSplit.some((row) => row.value > 0);
 
   return (
     <div className="space-y-6">
       {error && (
-        <p role="status" className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
+        <p role="status" className="rounded-xl border border-info/30 bg-info-soft px-4 py-3 text-sm text-info">
           Dashboard data is unavailable. Showing zero values until the service reconnects.
         </p>
       )}
@@ -207,13 +215,132 @@ function SalespersonDashboard({ userId }) {
           </div>
         </Panel>
       </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+        <Panel
+          title="Revenue momentum"
+          description="Closed sales vs open pipeline, in ₹ lakh"
+          action={
+            <div className="flex items-center gap-3 text-xs font-semibold">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="size-2 rounded-full bg-chart-1" /> Pipeline
+              </span>
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="size-2 rounded-full bg-chart-3" /> Deal done
+              </span>
+            </div>
+          }
+          bodyClassName="pl-1 pr-3"
+        >
+          {revenueLive && hasRevenueData ? (
+            <div className="h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={revenueTrend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                  <defs>
+                    <linearGradient id="salesPipeFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--color-chart-1)" stopOpacity={0.32} />
+                      <stop offset="100%" stopColor="var(--color-chart-1)" stopOpacity={0.02} />
+                    </linearGradient>
+                    <linearGradient id="salesWonFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--color-chart-3)" stopOpacity={0.34} />
+                      <stop offset="100%" stopColor="var(--color-chart-3)" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="month"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={34}
+                    tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12,
+                      boxShadow: "var(--shadow-float)"
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="pipeline"
+                    stroke="var(--color-chart-1)"
+                    strokeWidth={2.4}
+                    fill="url(#salesPipeFill)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="won"
+                    stroke="var(--color-chart-3)"
+                    strokeWidth={2.4}
+                    fill="url(#salesWonFill)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[260px] place-items-center text-sm text-muted-foreground">
+              {revenueLive ? "No revenue activity yet." : "Revenue data is unavailable."}
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Lead sources" description="Your leads by source" bodyClassName="px-2 pb-4">
+          {sourceLive && hasSourceData ? (
+            <div className="h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={sourceSplit} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="source"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <YAxis hide />
+                  <Tooltip
+                    cursor={{ fill: "var(--color-muted)" }}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Bar dataKey="value" name="Leads" radius={[8, 8, 0, 0]} fill="var(--color-chart-2)" barSize={26} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[260px] place-items-center text-sm text-muted-foreground">
+              {sourceLive ? "No lead source activity yet." : "Lead source data is unavailable."}
+            </div>
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { kpis, leads, followUps, revenueTrend, sourceSplit, stageFunnel } = useDashboard();
+  const {
+    kpis,
+    leads,
+    followUps,
+    revenueTrend,
+    sourceSplit,
+    sourceLive,
+    revenueLive,
+    stageFunnel
+  } = useDashboard();
   const { data: activities } = useActivities();
   const { agenda } = useAgenda();
   const isSalesPerson = String(user?.role ?? "").toUpperCase() === "SALES_PERSON";
@@ -234,7 +361,15 @@ export default function Dashboard() {
           </Link>
         </>}
   >
-      {isSalesPerson ? <SalespersonDashboard userId={user?.id} /> : <>
+      {isSalesPerson ? (
+        <SalespersonDashboard
+          userId={user?.id}
+          revenueTrend={revenueTrend}
+          sourceSplit={sourceSplit}
+          revenueLive={revenueLive}
+          sourceLive={sourceLive}
+        />
+      ) : <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((k) => <StatCard key={k.label} {...k} />)}
       </div>
