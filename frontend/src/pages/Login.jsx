@@ -35,7 +35,9 @@ export default function Login() {
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(255,255,255,0.12),transparent_20%),radial-gradient(circle_at_80%_78%,rgba(255,255,255,0.12),transparent_18%),linear-gradient(180deg,rgba(255,255,255,0.05),transparent_30%,rgba(0,0,0,0.06))]" />
             <div className="absolute -top-2 left-2 h-[1700px] w-[1700px] rounded-[38%] bg-white/8 blur-[2px]" /> 
             <div className="relative z-10 flex items-center gap-3 pt-2">
-              <img src="/qiro_logo.png" alt="QIRO CRM logo" className="h-14 w-14 object-contain drop-shadow-[0_8px_20px_rgba(255,255,255,0.18)]" />
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white p-1.5 shadow-lg">
+                <img src="/qiro_logo.png" alt="QIRO CRM logo" className="size-full object-contain" />
+              </span>
               <p className="font-display text-[1.7rem] font-black tracking-[-0.06em] text-white">QIRO CRM</p>
             </div>
 
