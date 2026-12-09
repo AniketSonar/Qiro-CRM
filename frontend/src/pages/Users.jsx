@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Plus, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Plus, Target, Trash2 } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
-import { Avatar, Chip, Panel, initialsOf, statusTone } from "../components/crm/ui-bits";
+import { Avatar, Chip, initialsOf, statusTone } from "../components/crm/ui-bits";
 import {
   ConfirmModal,
   EmptyRow,
@@ -15,14 +16,9 @@ import {
 } from "../components/crm/form";
 import { crud, useLookups, useUsers } from "../lib/crm-store";
 
-const permissions = [
-  { role: "Admin", scope: "Everything, including users and settings" },
-  { role: "Sales Person", scope: "Own leads, deals, follow-ups and customers" },
-  { role: "Customer", scope: "Own profile and shared documents" }
-];
-
 function UserForm({ open, mode, user, roles, onClose }) {
   const raw = user?.raw ?? {};
+  const [selectedRole, setSelectedRole] = useState(String(raw.role ?? roles[0]?.name ?? "SALES_PERSON").toUpperCase());
   const submit = async (fd) => {
     const body = formValues(fd);
     if (mode === "edit") {
@@ -38,9 +34,9 @@ function UserForm({ open, mode, user, roles, onClose }) {
     <FormModal
       key={`${mode}-${user?.id ?? "new"}-${open}`}
       open={open}
-      title={mode === "edit" ? "Edit teammate" : "Invite teammate"}
+      title={mode === "edit" ? "Edit staff" : "Add staff"}
       description="Roles are enforced server side on every request."
-      submitLabel={mode === "edit" ? "Save changes" : "Create user"}
+      submitLabel={mode === "edit" ? "Save changes" : "Add staff"}
       onClose={onClose}
       onSubmit={submit}
     >
@@ -57,7 +53,11 @@ function UserForm({ open, mode, user, roles, onClose }) {
           </Field>
         )}
         <Field label="Role" required>
-          <Select name="role" defaultValue={String(raw.role ?? roles[0]?.name ?? "").toUpperCase()}>
+          <Select
+            name="role"
+            value={selectedRole}
+            onChange={(event) => setSelectedRole(event.target.value)}
+          >
             {roles.map((role) => (
               <option key={role.id} value={role.name}>
                 {role.name.replace(/_/g, " ")}
@@ -65,6 +65,11 @@ function UserForm({ open, mode, user, roles, onClose }) {
             ))}
           </Select>
         </Field>
+        {mode !== "edit" && selectedRole === "SALES_PERSON" && (
+          <Field label="Monthly target (₹)" hint="Optional. You can also set this later from Target.">
+            <Input type="number" name="target_amount" min="0" step="1000" placeholder="e.g. 500000" />
+          </Field>
+        )}
         <Field label="Phone">
           <Input name="phone" defaultValue={raw.phone ?? ""} />
         </Field>
@@ -78,7 +83,11 @@ export default function Users() {
   const { roles } = useLookups();
   const [form, setForm] = useState(null);
   const [remove, setRemove] = useState(null);
+  const [removeCustomerAccounts, setRemoveCustomerAccounts] = useState(false);
   const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("");
+  const allowedRoles = roles.filter((role) => ["ADMIN", "SALES_PERSON"].includes(String(role.name).toUpperCase()));
+  const customerUsers = users.filter((u) => String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER");
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -88,20 +97,36 @@ export default function Users() {
 
   return (
     <AppShell
-      title="Users & roles"
-      subtitle={`${users.length} seats used · role-based access enforced server side`}
+      title="Staff Management"
+      subtitle={`${users.length} accounts · role-based access enforced server side`}
       actions={
         <>
           <GhostButton onClick={() => setQuery("")}>Clear search</GhostButton>
+          <Link
+            to="/target"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            <Target className="size-4" /> Manage targets
+          </Link>
+          {customerUsers.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setRemoveCustomerAccounts(true)}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10"
+            >
+              <Trash2 className="size-4" /> Delete customer accounts ({customerUsers.length})
+            </button>
+          )}
           <button
             onClick={() => setForm({ mode: "create" })}
             className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
           >
-            <Plus className="size-4" /> Invite teammate
+            <Plus className="size-4" /> Add Staff
           </button>
         </>
       }
     >
+      {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-sm font-semibold text-emerald-600">{notice}</p>}
       <SearchField value={query} onChange={setQuery} placeholder="Search teammates…" className="max-w-sm" />
 
       <TableShell>
@@ -121,6 +146,7 @@ export default function Users() {
           ) : (
             rows.map((u) => {
               const active = String(u.raw?.status ?? "ACTIVE").toUpperCase() === "ACTIVE";
+              const isCustomerAccount = String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER";
               return (
                 <tr key={u.id} className="transition-colors hover:bg-muted/50">
                   <Td>
@@ -131,17 +157,21 @@ export default function Users() {
                   </Td>
                   <Td className="text-muted-foreground">{u.email}</Td>
                   <Td>
-                    <Select
-                      className="h-8 w-[150px] text-xs font-semibold"
-                      value={String(u.raw?.role ?? "").toUpperCase()}
-                      onChange={(e) => crud.users.setRole(u.id, e.target.value)}
-                    >
-                      {roles.map((role) => (
-                        <option key={role.id} value={role.name}>
-                          {role.name.replace(/_/g, " ")}
-                        </option>
-                      ))}
-                    </Select>
+                    {String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER" ? (
+                      <Chip tone="warning">Customer login</Chip>
+                    ) : (
+                      <Select
+                        className="h-8 w-[150px] text-xs font-semibold"
+                        value={String(u.raw?.role ?? "").toUpperCase()}
+                        onChange={(e) => crud.users.setRole(u.id, e.target.value)}
+                      >
+                        {allowedRoles.map((role) => (
+                          <option key={role.id} value={role.name}>
+                            {role.name.replace(/_/g, " ")}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
                   </Td>
                   <Td>
                     <Chip tone={statusTone(u.status)} dot>
@@ -152,11 +182,13 @@ export default function Users() {
                   <Td className="text-right">
                     <RowMenu
                       items={[
-                        { label: "Edit teammate", onSelect: () => setForm({ mode: "edit", user: u }) },
-                        {
-                          label: active ? "Deactivate" : "Activate",
-                          onSelect: () => crud.users.setStatus(u.id, active ? "INACTIVE" : "ACTIVE")
-                        },
+                        ...(!isCustomerAccount ? [
+                          { label: "Edit staff", onSelect: () => setForm({ mode: "edit", user: u }) },
+                          {
+                            label: active ? "Deactivate" : "Activate",
+                            onSelect: () => crud.users.setStatus(u.id, active ? "INACTIVE" : "ACTIVE")
+                          }
+                        ] : []),
                         { label: "Delete user", danger: true, onSelect: () => setRemove(u) }
                       ]}
                     />
@@ -169,11 +201,24 @@ export default function Users() {
       </TableShell>
 
       <UserForm
+        key={`${form?.mode ?? "closed"}-${form?.user?.id ?? "new"}`}
         open={Boolean(form)}
         mode={form?.mode}
         user={form?.user}
-        roles={roles}
+        roles={allowedRoles}
         onClose={() => setForm(null)}
+      />
+      <ConfirmModal
+        open={removeCustomerAccounts}
+        title="Delete customer login accounts"
+        message={`Permanently delete ${customerUsers.length} CUSTOMER login account${customerUsers.length === 1 ? "" : "s"}? CRM customer records will be kept. Accounts with linked records may block deletion.`}
+        confirmLabel="Delete accounts"
+        onClose={() => setRemoveCustomerAccounts(false)}
+        onConfirm={async () => {
+          const result = await crud.users.removeCustomerAccounts();
+          const count = result?.data?.deletedCount ?? 0;
+          setNotice(`${count} customer login account${count === 1 ? "" : "s"} deleted.`);
+        }}
       />
       <ConfirmModal
         open={Boolean(remove)}

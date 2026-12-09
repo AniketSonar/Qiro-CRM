@@ -41,7 +41,7 @@ const navItems = [
   { to: "/reports", label: "Report", icon: BarChart3 },
   { to: "/notifications", label: "Notification", icon: Bell, badgeKey: "notifications" },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/users", label: "Users & Roles", icon: ShieldCheck, adminOnly: true }
+  { to: "/users", label: "Staff Management", icon: ShieldCheck, adminOnly: true }
 ];
 const adminNavOrder = [
   "/", "/users", "/agenda", "/pipeline", "/leads", "/follow-ups",

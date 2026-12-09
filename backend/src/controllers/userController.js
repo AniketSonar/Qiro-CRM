@@ -1,11 +1,12 @@
 const bcrypt = require("bcrypt");
 const pool = require("../config/db");
+const MANAGED_ROLES = ["ADMIN", "SALES_PERSON"];
 
 // GET AVAILABLE ROLES
 const getRoles = async (req, res) => {
     try {
         const result = await pool.query(
-              "SELECT id, name FROM roles WHERE name IN ('ADMIN', 'SALES_PERSON', 'CUSTOMER') ORDER BY id"
+              "SELECT id, name FROM roles WHERE name IN ('ADMIN', 'SALES_PERSON') ORDER BY id"
         );
 
         return res.status(200).json({
@@ -28,7 +29,7 @@ const getRoles = async (req, res) => {
 // CREATE USER
 const createUser = async (req, res) => {
     try {
-        const { name, email, password, role } = req.body;
+        const { name, email, password, role, target_amount } = req.body;
 
         if (!name || !email || !password || !role) {
             return res.status(400).json({
@@ -46,6 +47,22 @@ const createUser = async (req, res) => {
 
         const normalizedEmail = email.trim().toLowerCase();
         const normalizedRole = role.trim().toUpperCase();
+        const hasTarget = target_amount !== undefined && String(target_amount).trim() !== "";
+        const targetAmount = Number(target_amount);
+
+        if (!MANAGED_ROLES.includes(normalizedRole)) {
+            return res.status(400).json({
+                success: false,
+                message: "Only Admin and Sales Person roles are available"
+            });
+        }
+
+        if (hasTarget && (normalizedRole !== "SALES_PERSON" || !Number.isFinite(targetAmount) || targetAmount < 0)) {
+            return res.status(400).json({
+                success: false,
+                message: "A non-negative target can only be set for a salesperson"
+            });
+        }
 
         // Check role
         const roleResult = await pool.query(
@@ -75,20 +92,47 @@ const createUser = async (req, res) => {
 
         const passwordHash = await bcrypt.hash(password, 10);
 
-        const result = await pool.query(
-            `INSERT INTO users
-                (name, email, password_hash, role_id)
-             VALUES ($1, $2, $3, $4)
-             RETURNING id, name, email, role_id, status, created_at`,
-            [
-                name.trim(),
-                normalizedEmail,
-                passwordHash,
-                roleResult.rows[0].id
-            ]
-        );
+        const client = await pool.connect();
+        let user;
+        try {
+            await client.query("BEGIN");
+            const result = await client.query(
+                `INSERT INTO users
+                    (name, email, password_hash, role_id)
+                 VALUES ($1, $2, $3, $4)
+                 RETURNING id, name, email, role_id, status, created_at`,
+                [
+                    name.trim(),
+                    normalizedEmail,
+                    passwordHash,
+                    roleResult.rows[0].id
+                ]
+            );
+            user = result.rows[0];
 
-        const user = result.rows[0];
+            if (hasTarget) {
+                const now = new Date();
+                await client.query(
+                    `INSERT INTO salary_profiles
+                        (user_id, target_amount, target_month, target_year, updated_at)
+                     VALUES ($1, $2, $3, $4, NOW())
+                     ON CONFLICT (user_id)
+                     DO UPDATE SET
+                        target_amount = EXCLUDED.target_amount,
+                        target_month = EXCLUDED.target_month,
+                        target_year = EXCLUDED.target_year,
+                        updated_at = NOW()`,
+                    [user.id, targetAmount, now.getMonth() + 1, now.getFullYear()]
+                );
+            }
+
+            await client.query("COMMIT");
+        } catch (error) {
+            await client.query("ROLLBACK");
+            throw error;
+        } finally {
+            client.release();
+        }
 
         return res.status(201).json({
             success: true,
@@ -336,6 +380,13 @@ const updateUserRole = async (req, res) => {
 
         const normalizedRole = role.trim().toUpperCase();
 
+        if (!MANAGED_ROLES.includes(normalizedRole)) {
+            return res.status(400).json({
+                success: false,
+                message: "Only Admin and Sales Person roles are available"
+            });
+        }
+
         const roleResult = await pool.query(
             "SELECT id, name FROM roles WHERE name = $1",
             [normalizedRole]
@@ -437,6 +488,44 @@ const deleteUser = async (req, res) => {
     }
 };
 
+const deleteCustomerAccounts = async (req, res) => {
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const result = await client.query(
+            `DELETE FROM users u
+             USING roles r
+             WHERE u.role_id = r.id
+               AND r.name = 'CUSTOMER'
+             RETURNING u.id`
+        );
+        await client.query("COMMIT");
+
+        return res.status(200).json({
+            success: true,
+            message: "Customer login accounts deleted",
+            data: { deletedCount: result.rowCount }
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK");
+        console.error("Delete customer accounts error:", error);
+
+        if (error.code === "23503") {
+            return res.status(409).json({
+                success: false,
+                message: "Customer accounts have linked records and could not be deleted. No accounts were removed."
+            });
+        }
+        return res.status(500).json({
+            success: false,
+            message: "Unable to delete customer login accounts"
+        });
+    } finally {
+        client?.release();
+    }
+};
+
 
 module.exports = {
     getRoles,
@@ -446,5 +535,6 @@ module.exports = {
     updateUser,
     updateUserStatus,
     updateUserRole,
-    deleteUser
+    deleteUser,
+    deleteCustomerAccounts
 };

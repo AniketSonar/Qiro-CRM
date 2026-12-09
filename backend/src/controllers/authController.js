@@ -3,102 +3,11 @@ const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
 
 
-const register = async (req, res) => {
-    try {
-        const { name, email, password } = req.body;
-
-        // 1. Validate required fields
-        if (!name || !email || !password) {
-            return res.status(400).json({
-                success: false,
-                message: "Name, email and password are required"
-            });
-        }
-
-        // 2. Basic password validation
-        if (password.length < 6) {
-            return res.status(400).json({
-                success: false,
-                message: "Password must be at least 6 characters long"
-            });
-        }
-
-        // 3. Normalize email
-        const normalizedEmail = email.trim().toLowerCase();
-
-        // 4. Check if user already exists
-        const existingUser = await pool.query(
-            "SELECT id FROM users WHERE email = $1",
-            [normalizedEmail]
-        );
-
-        if (existingUser.rows.length > 0) {
-            return res.status(409).json({
-                success: false,
-                message: "Email already registered"
-            });
-        }
-
-        // 5. Find default CUSTOMER role
-        const roleResult = await pool.query(
-            "SELECT id, name FROM roles WHERE name = $1",
-            ["CUSTOMER"]
-        );
-
-        if (roleResult.rows.length === 0) {
-            return res.status(500).json({
-                success: false,
-                message: "Default user role is not configured"
-            });
-        }
-
-        const role = roleResult.rows[0];
-
-        // 6. Hash password
-        const passwordHash = await bcrypt.hash(password, 10);
-
-        // 7. Insert user
-        const result = await pool.query(
-            `INSERT INTO users
-                (name, email, password_hash, role_id)
-             VALUES
-                ($1, $2, $3, $4)
-             RETURNING id, name, email, role_id, status, created_at`,
-            [
-                name.trim(),
-                normalizedEmail,
-                passwordHash,
-                role.id
-            ]
-        );
-
-        const user = result.rows[0];
-
-        // 8. Return safe response
-        return res.status(201).json({
-            success: true,
-            message: "Registration successful",
-            data: {
-                user: {
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    role: role.name,
-                    status: user.status,
-                    createdAt: user.created_at
-                }
-            }
-        });
-
-    } catch (error) {
-        console.error("Registration error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
-    }
-};
+const register = (_req, res) =>
+    res.status(403).json({
+        success: false,
+        message: "Public registration is disabled. Contact an administrator for an account."
+    });
 
 const login = async (req, res) => {
     try {
@@ -159,6 +68,13 @@ const login = async (req, res) => {
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password"
+            });
+        }
+
+        if (!["ADMIN", "SALES_PERSON"].includes(String(user.role).toUpperCase())) {
+            return res.status(403).json({
+                success: false,
+                message: "This account role is no longer supported"
             });
         }
 
