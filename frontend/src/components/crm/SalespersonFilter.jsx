@@ -1,23 +1,45 @@
-import { Select } from "./form";
-import { getFilterableSalespeople } from "../../lib/salespeople";
+import { getSalespeople } from "../../lib/salespeople";
 
 export function SalespersonFilter({ users, value, onChange }) {
-  const salespeople = getFilterableSalespeople(users);
+  const salespeople = getSalespeople(users);
   if (salespeople.length === 0) return null;
 
   return (
-    <Select
+    <div
+      role="group"
       aria-label="Filter by salesperson"
-      className="w-full sm:w-56"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
+      className="flex min-w-0 items-center gap-2 overflow-x-auto py-1"
     >
-      <option value="">All salespeople</option>
-      {salespeople.map((person) => (
-        <option key={person.id} value={String(person.id)}>
-          {person.name}
-        </option>
-      ))}
-    </Select>
+      <button
+        type="button"
+        aria-pressed={!value}
+        onClick={() => onChange("")}
+        className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+          !value
+            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+            : "border-border bg-card text-foreground hover:bg-muted"
+        }`}
+      >
+        All salespeople
+      </button>
+      {salespeople.map((person) => {
+        const selected = String(person.id) === value;
+        return (
+          <button
+            key={person.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(String(person.id))}
+            className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+              selected
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                : "border-border bg-card text-foreground hover:bg-muted"
+            }`}
+          >
+            {person.name}
+          </button>
+        );
+      })}
+    </div>
   );
 }
