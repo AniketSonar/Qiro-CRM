@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 const highlights = [
   { icon: UsersRound, title: "Keep every relationship in view", detail: "Leads, follow-ups, and ownership in one workspace." },
-  { icon: BarChart3, title: "Understand your sales", detail: "See sales progress and team results clearly." },
+  { icon: BarChart3, title: "Understand your sales", detail: "Track your pipeline and team results clearly." },
   { icon: CheckCircle2, title: "Help your team stay on track", detail: "A shared place for schedules, quotations, and sales targets." }
 ];
 

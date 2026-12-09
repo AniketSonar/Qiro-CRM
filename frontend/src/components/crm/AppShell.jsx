@@ -29,7 +29,7 @@ import { OverdueReminder } from "./OverdueReminder";
 const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/agenda", label: "Schedule", icon: CalendarClock },
-  { to: "/pipeline", label: "Sales progress", icon: GitBranch },
+  { to: "/pipeline", label: "Pipeline", icon: GitBranch },
   { to: "/leads", label: "Leads", icon: Target },
   { to: "/follow-ups", label: "Follow-ups", icon: Clock, badgeKey: "followUps" },
   { to: "/quotations", label: "Quotation", icon: FileText },
