@@ -1,7 +1,29 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../lib/auth";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
+import { useAuth } from "../lib/auth";
+
+function BrandMark({ className = "" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      viewBox="0 0 120 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M75 12c-4 18-21 25-32 38-11 12-15 25-11 39 5 17 20 26 38 25 21-1 36-17 36-38 0-13-6-24-17-31 1 11-2 18-8 22 2-18-1-38-6-55Z"
+        fill="currentColor"
+      />
+      <path
+        d="M63 37c-2 13-15 21-19 34-4 13 3 26 16 28 12 2 22-6 22-18 0-9-5-15-13-19 2 12-2 17-8 18 2-15 2-29 2-43Z"
+        fill="currentColor"
+        opacity=".72"
+      />
+    </svg>
+  );
+}
 
 export default function Login() {
   const { login } = useAuth();
@@ -29,146 +51,116 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen bg-white lg:grid lg:grid-cols-[43%_57%]">
-      <section className="relative isolate flex min-h-[300px] flex-col items-center overflow-hidden bg-primary px-6 py-8 text-white sm:px-10 lg:min-h-screen lg:py-10">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_18%_8%,rgba(73,186,202,0.3),transparent_44%),linear-gradient(150deg,#08758c_0%,#01526d_52%,#063b53_100%)]" />
-        <img
-          src="/qiro_logo.png"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-16 -left-16 w-64 opacity-[0.07] brightness-0 invert sm:w-80 lg:-bottom-20 lg:-left-20 lg:w-[24rem]"
-        />
+    <main className="login-page">
+      <section className="login-brand-panel">
+        <BrandMark className="login-watermark login-brand-watermark" />
 
-        <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:mt-8 sm:text-4xl lg:mt-[11vh]">
-          Welcome to
-        </h2>
-        <div className="mt-6 flex flex-col items-center sm:mt-8 lg:mt-12">
-          <img
-            src="/qiro_logo.png"
-            alt=""
-            aria-hidden="true"
-            className="size-16 brightness-0 invert object-contain sm:size-20"
-          />
-          <span className="mt-1 font-display text-3xl font-extrabold tracking-[0.18em] text-white sm:text-4xl">
-            QIRO
-          </span>
-          <span className="mt-1 text-[11px] font-semibold tracking-[0.4em] text-white/80">
-            TECH
-          </span>
+        <div className="login-brand-content">
+          <h2 className="login-welcome">Welcome to</h2>
+          <div className="login-brand-logo">
+            <img
+              src="/qiro_login_custom.png"
+              alt="Qiro Tech Innovation Pvt. Ltd."
+              className="login-logo-image"
+            />
+          </div>
+          <p className="login-brand-copy">
+            With the love of crores of people Nagad won
+            <span>Most Emerging Brand of Bangladesh 2023</span>
+          </p>
         </div>
-        <p className="mt-6 max-w-md text-center text-sm leading-relaxed text-white/90 sm:mt-8 sm:text-base lg:mt-24 lg:text-lg">
-          Manage leads, follow-ups, and quotations in one place.
-          <span className="block">Simple tools for stronger customer relationships.</span>
+
+        <p className="login-brand-footer">
+          Developed by <strong>Digicon Technologies PLC</strong>
         </p>
+
         <svg
           aria-hidden="true"
-          className="pointer-events-none absolute -right-px top-0 hidden h-full w-52 lg:block"
-          viewBox="0 0 128 900"
+          className="cloud-divider"
+          viewBox="0 0 160 1000"
           preserveAspectRatio="none"
+          xmlns="http://www.w3.org/2000/svg"
         >
+          {/* Layer 1: Furthest back translucent wave */}
           <path
-            d="M128 0H68C42 37 88 67 60 105C32 143 84 172 57 211C30 250 83 280 55 320C27 360 81 390 53 430C25 470 80 500 52 540C24 580 79 610 51 650C23 690 79 720 51 760C24 800 78 837 47 900H128Z"
-            fill="#a8d7e1"
+            d="M 160,0 L 35,0 C 75,30 75,90 40,125 C 85,155 85,225 45,260 C 95,300 95,380 50,420 C 100,460 100,540 55,580 C 125,630 125,740 60,790 C 105,830 105,900 50,940 C 80,965 80,985 45,1000 L 160,1000 Z"
+            fill="rgba(255, 255, 255, 0.35)"
           />
+          {/* Layer 2: Middle translucent wave */}
           <path
-            d="M128 0H89C65 39 106 68 78 107C51 145 103 175 76 214C49 252 101 283 74 322C46 362 99 393 72 432C45 471 98 502 70 542C43 581 96 612 69 652C42 691 96 723 68 762C42 800 94 839 62 900H128Z"
-            fill="#d5edf1"
+            d="M 160,0 L 55,0 C 95,35 95,95 60,130 C 105,165 105,235 65,270 C 115,310 115,390 70,430 C 120,470 120,550 75,590 C 145,640 145,750 80,800 C 125,840 125,910 70,950 C 100,975 100,990 65,1000 L 160,1000 Z"
+            fill="rgba(255, 255, 255, 0.55)"
           />
+          {/* Layer 3: Top solid wave matching the right panel */}
           <path
-            d="M128 0H110C85 37 119 68 93 106C67 144 119 174 91 213C64 252 117 282 89 322C61 361 115 392 87 432C60 471 114 502 86 542C58 581 112 612 84 652C57 691 111 723 83 762C57 801 109 839 76 900H128Z"
-            fill="white"
+            d="M 160,0 L 75,0 C 115,40 115,100 80,135 C 125,170 125,240 85,275 C 135,315 135,395 90,435 C 140,475 140,555 95,595 C 160,645 160,755 100,805 C 145,845 145,915 90,955 C 120,980 120,995 85,1000 L 160,1000 Z"
+            fill="#F8FAFC"
           />
         </svg>
-        <p className="hidden text-center text-xs text-white/75 lg:mt-auto lg:block lg:pt-12">
-          QIRO CRM · QIRO TECH Innovation Pvt. Ltd.
-        </p>
       </section>
 
-      <section className="relative flex min-h-[calc(100vh-300px)] items-center justify-center overflow-hidden px-6 py-12 sm:px-10 lg:min-h-screen lg:px-12 xl:px-20">
-        <img
-          src="/qiro_logo.png"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-12 -right-16 w-64 opacity-[0.045] sm:w-80 lg:-bottom-20 lg:-right-20 lg:w-[24rem]"
-        />
-        <div className="relative z-10 w-full max-w-[340px]">
-          <div className="mb-8">
-            <h1 className="font-display text-4xl font-extrabold tracking-tight text-primary sm:text-[42px]">Log in</h1>
-            <p className="mt-2 text-base text-neutral-600">Please fill in your credentials to log in.</p>
-          </div>
+      <section className="login-form-panel">
+        <BrandMark className="login-watermark login-form-watermark" />
+        <div className="login-form-container">
+          <header className="login-form-heading">
+            <h1>Log in</h1>
+            <p>Please fill in your credentials to login.</p>
+          </header>
 
-          <form className="space-y-5" onSubmit={onSubmit}>
-            <div>
-              <label htmlFor="username" className="sr-only">Username or email</label>
+          <form className="login-form" onSubmit={onSubmit}>
+            <label className="sr-only" htmlFor="username">User ID</label>
+            <input
+              id="username"
+              type="text"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              required
+              autoComplete="username"
+              placeholder="EMP123456"
+              aria-label="User ID"
+              className="login-input"
+            />
+
+            <div className="login-password-field">
+              <label className="sr-only" htmlFor="password">Password</label>
               <input
-                id="username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
                 required
-                autoComplete="username"
-                placeholder="Username or email"
-                aria-label="Username or email"
-                className="h-12 w-full border-0 border-b border-neutral-400 bg-transparent px-0 text-base text-neutral-800 outline-none transition placeholder:text-neutral-500 focus:border-primary focus:ring-0"
+                autoComplete="current-password"
+                placeholder="Password"
+                className="login-input"
               />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((value) => !value)}
+                className="login-password-toggle"
+              >
+                {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </button>
             </div>
 
-            <div>
-              <label htmlFor="password" className="sr-only">Password</label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                  placeholder="Password"
-                  className="h-12 w-full border-0 border-b border-neutral-400 bg-transparent px-0 pr-12 text-base text-neutral-800 outline-none transition placeholder:text-neutral-500 focus:border-primary focus:ring-0"
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted-foreground transition hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-                </button>
-              </div>
-            </div>
-
-            <label className="flex items-center gap-2 text-sm text-primary">
+            <label className="login-remember">
               <input
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(event) => setRememberMe(event.target.checked)}
-                className="size-4 rounded border-neutral-400 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               />
-              Remember Me
+              <span>Remember Me</span>
             </label>
 
-            {error ? (
-              <p role="alert" className="rounded-lg border border-[#f9c7c1] bg-[#fff1f0] px-3 py-2 text-sm font-medium text-[#c64d49]">
-                {error}
-              </p>
-            ) : null}
+            {error ? <p role="alert" className="login-error">{error}</p> : null}
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="brand-surface mx-auto mt-8 inline-flex h-12 w-full items-center justify-center rounded-lg text-base font-bold text-primary-foreground shadow-float transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70 sm:w-44"
-            >
+            <button type="submit" disabled={busy} className="login-submit">
               {busy ? "Logging in..." : "Log in"}
             </button>
 
-            <p className="pt-1 text-center text-sm italic text-neutral-500">
-              Do not share your login credentials with anyone.
-            </p>
-            <p className="text-center text-sm text-neutral-600">
-              New salesperson?{" "}
-              <Link to="/staff-signup" className="font-bold text-primary hover:underline">
-                Request staff access
-              </Link>
+            <p className="login-security-note">
+              *Do not share your login credentials with anyone.
             </p>
           </form>
         </div>
