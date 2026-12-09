@@ -43,7 +43,7 @@ function ScheduleRow({ row, overdue }) {
         <Chip tone={isMeeting ? "success" : "info"} dot>
           {isMeeting ? "Meeting" : "Follow-up"}
         </Chip>
-        <Chip tone={overdue ? "danger" : "info"}>{row.status}</Chip>
+        <Chip tone={overdue ? "danger" : "info"}>{overdue ? "Late" : row.status}</Chip>
         {raw.lead_id ? (
           <Link
             to={`/leads/${raw.lead_id}`}
@@ -109,7 +109,7 @@ export default function Agenda() {
 
   return (
     <AppShell
-      title="Agenda"
+      title="Schedule"
       subtitle={new Date().toLocaleDateString("en-IN", {
         weekday: "long",
         day: "numeric",
@@ -122,7 +122,7 @@ export default function Agenda() {
           onClick={() => setFormOpen(true)}
           className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
         >
-          <Plus className="size-4" /> Add to agenda
+          <Plus className="size-4" /> Add to schedule
         </button>
       }
     >
@@ -135,7 +135,7 @@ export default function Agenda() {
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Overdue"
+          label="Late"
           value={String(overdue.length)}
           hint="needs a touch right now"
           trend={overdue.length > 0 ? "down" : "up"}
@@ -147,13 +147,13 @@ export default function Agenda() {
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel
-          title="Overdue"
-          description="Past their scheduled time"
+          title="Late"
+          description="Past the planned time"
           action={<AlertTriangle className="size-4 text-destructive" />}
         >
           {overdue.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {loading ? "Loading schedules…" : "Nothing overdue — nicely done."}
+              {loading ? "Loading schedule…" : "No late follow-ups — nicely done."}
             </p>
           ) : (
             <ul className="space-y-3">

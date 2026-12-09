@@ -76,11 +76,11 @@ export default function Pipeline() {
 
   return (
     <AppShell
-      title="Pipeline"
+      title="Sales progress"
       subtitle={
         loading
           ? "Loading board…"
-          : `${visibleLeads.length} opportunities across ${pipelineStages.length} stages`
+          : `${visibleLeads.length} leads across ${pipelineStages.length} steps`
       }
       actions={
         <>
@@ -109,7 +109,7 @@ export default function Pipeline() {
           <SearchField
             value={query}
             onChange={setQuery}
-            placeholder="Search pipeline…"
+            placeholder="Search leads…"
             className="w-full sm:ml-auto sm:w-72"
           />
         </div>
@@ -228,7 +228,7 @@ export default function Pipeline() {
       {!loading &&
         (query || stageFilter !== "All" || selectedSalespersonId) &&
         visibleLeads.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted-foreground">No pipeline opportunities match these filters.</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">No leads match these filters.</p>
       )}
 
       <LeadForm

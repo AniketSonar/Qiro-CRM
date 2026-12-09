@@ -209,22 +209,22 @@ export default function Reports() {
       reportCards.map((item) => `${item.label}: ${item.value}${item.delta ? ` (${item.delta})` : ""}`)
     );
     section(
-      "Collected revenue by rep (INR lakh)",
+      "Money collected by salesperson (INR lakh)",
       repPerformance.map((item) => `${item.rep}: ${item.collected}`)
     );
     section(
-      "Monthly collected revenue (INR lakh)",
+      "Money collected each month (INR lakh)",
       revenueTrend.map((item) => `${item.month}: ${item.won}`)
     );
-    section("Lead source mix", sourceSplit.map((item) => `${item.source}: ${item.value} leads`));
-    section("Conversion by stage", stageFunnel.map((item) => `${item.stage}: ${item.count} leads`));
+    section("Leads by source", sourceSplit.map((item) => `${item.source}: ${item.value} leads`));
+    section("Leads by step", stageFunnel.map((item) => `${item.stage}: ${item.count} leads`));
 
     doc.save(`qiro-crm-report-${new Date().toISOString().slice(0, 10)}.pdf`);
   };
   return (
     <AppShell
       title="Reports"
-      subtitle={`${new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" })} \u00b7 manager and admin visibility`}
+      subtitle={`${new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" })} \u00b7 for managers and admins`}
       actions={
         <button
           type="button"
@@ -247,21 +247,25 @@ export default function Reports() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <Panel title="Collected revenue by rep" description="₹ lakh in payments received" bodyClassName="px-2">
+        <Panel title="Money collected by salesperson" description="Amounts in ₹ lakh; hover to see the full amount" bodyClassName="px-2">
           <div className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={repPerformance} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
                 <XAxis dataKey="rep" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
                 <YAxis tickLine={false} axisLine={false} width={30} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
-                <Tooltip cursor={{ fill: "var(--color-muted)" }} contentStyle={tooltipStyle} />
+                <Tooltip
+                  cursor={{ fill: "var(--color-muted)" }}
+                  formatter={(value) => [currency(Number(value) * 100000), "Money received"]}
+                  contentStyle={tooltipStyle}
+                />
                 <Bar dataKey="collected" name="Collected" radius={[8, 8, 0, 0]} fill="var(--color-chart-1)" barSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Panel>
 
-        <Panel title="Lead source mix" description="Share of new leads">
+        <Panel title="Where leads come from" description="Number of new leads from each source">
           <div className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -286,21 +290,24 @@ export default function Reports() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-        <Panel title="Collected revenue trend" description="₹ lakh per month" bodyClassName="px-2">
+        <Panel title="Money collected each month" description="Amounts in ₹ lakh; hover to see the full amount" bodyClassName="px-2">
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
                 <YAxis tickLine={false} axisLine={false} width={30} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Line type="monotone" dataKey="won" name="Collected" stroke="var(--color-chart-3)" strokeWidth={2.6} dot={{ r: 3 }} />
+                <Tooltip
+                  formatter={(value) => [currency(Number(value) * 100000), "Money received"]}
+                  contentStyle={tooltipStyle}
+                />
+                <Line type="monotone" dataKey="won" name="Money received" stroke="var(--color-chart-3)" strokeWidth={2.6} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </Panel>
 
-        <Panel title="Conversion by stage" description="Drop-off between stages">
+        <Panel title="Leads by step" description="How leads move from one step to the next">
           <ul className="space-y-3.5">
             {stageFunnel.map((s, i) => {
     const prev = stageFunnel[i - 1];

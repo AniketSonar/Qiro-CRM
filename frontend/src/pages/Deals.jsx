@@ -185,8 +185,8 @@ export default function Deals() {
 
   return (
     <AppShell
-      title="Develop deals"
-      subtitle={`Step 3 · ${open.length} opportunities in play`}
+      title="Deals"
+      subtitle={`${open.length} active deals`}
       actions={
         <>
           <GhostButton onClick={() => setPill("Deal done")}>Deal done</GhostButton>
@@ -200,19 +200,19 @@ export default function Deals() {
       }
     >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Open deal value" value={currency(total)} hint={`${open.length} active deals`} />
+        <StatCard label="Value of open deals" value={currency(total)} hint={`${open.length} active deals`} />
         <StatCard
-          label="Weighted forecast"
+          label="Expected sales value"
           value={currency(Math.round(weighted))}
-          hint="probability adjusted"
+          hint="Based on each deal's chance of closing"
         />
         <StatCard
-          label="Avg deal size"
+          label="Average deal value"
           value={currency(open.length ? Math.round(total / open.length) : 0)}
           hint="open deals"
         />
         <StatCard
-          label="Closed deal done"
+          label="Completed sales"
           value={currency(won.reduce((s, d) => s + d.value, 0))}
           hint={`${won.length} deals completed`}
         />
@@ -245,11 +245,11 @@ export default function Deals() {
               onChange={sel.toggleAll}
             />
             <Th>Deal</Th>
-            <Th>Stage</Th>
+            <Th>Sales step</Th>
             <Th className="text-right">Value</Th>
-            <Th>Probability</Th>
-            <Th>Expected close</Th>
-            <Th>Assigned to</Th>
+            <Th>Chance of closing</Th>
+            <Th>Expected finish</Th>
+            <Th>Salesperson</Th>
             <Th />
           </tr>
         </thead>

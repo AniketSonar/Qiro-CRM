@@ -346,8 +346,8 @@ export default function Invoices() {
                         <Download className="size-3.5" />
                       </button>
                       <button
-                        title="Download proforma invoice"
-                        aria-label="Download proforma invoice"
+                        title="Download advance invoice"
+                        aria-label="Download advance invoice"
                         onClick={() => setProforma(q)}
                         className="rounded-lg border border-border bg-card p-1.5 text-foreground transition-colors hover:bg-muted"
                       >
@@ -488,11 +488,11 @@ export default function Invoices() {
         onClose={() => setProforma(null)}
         onConfirm={(percent) => {
           downloadProformaPdf(proforma, { percent });
-          flash("success", `Proforma (${percent}%) for quotation #${proforma.quotation_number} downloaded.`);
+          flash("success", `Advance invoice (${percent}%) for quotation #${proforma.quotation_number} downloaded.`);
         }}
         onShare={async (percent) => {
           const result = await shareProformaPdf(proforma, { percent });
-          flash("success", result === "shared" ? "Proforma shared." : "Proforma downloaded.");
+          flash("success", result === "shared" ? "Advance invoice shared." : "Advance invoice downloaded.");
         }}
       />
       <PaymentModal invoice={paying} onClose={() => setPaying(null)} onDone={(msg) => flash("success", msg)} />

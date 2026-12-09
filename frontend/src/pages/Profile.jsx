@@ -25,7 +25,7 @@ function CompensationSnapshot() {
   if (loading) return <div className="grid gap-4 sm:grid-cols-3"><StatCard label="Loading…" value="—" /></div>;
   if (!p) return (
     <div className="grid gap-4 sm:grid-cols-3">
-      <StatCard label="Net Base Salary" value="—" hint="Not configured yet" />
+      <StatCard label="Base pay" value="—" hint="Not set yet" />
       <StatCard label="Target" value="—" />
       <StatCard label="Incentive" value="—" />
     </div>
@@ -34,16 +34,16 @@ function CompensationSnapshot() {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Net Base Salary" value={currency(p.salary?.netBaseSalary || 0)} hint="Basic + Allowances − Deductions" />
+        <StatCard label="Base pay" value={currency(p.salary?.netBaseSalary || 0)} hint="Base salary + allowances − deductions" />
         <StatCard
-          label="Target Progress"
+          label="Sales target progress"
           value={`${comp}%`}
           delta={currency(p.target?.achievedSales || 0)}
           trend={comp >= 100 ? "up" : "down"}
           hint={`of ${currency(p.target?.targetAmount || 0)} target`}
         />
         <StatCard
-          label="Projected Payout"
+          label="Expected monthly pay"
           value={currency(p.totalProjectedPayout || 0)}
           delta={p.target?.earnedBonus > 0 ? `+${currency(p.target.earnedBonus)} incentive` : "Base only"}
           trend="up"
@@ -53,7 +53,7 @@ function CompensationSnapshot() {
         to="/compensation"
         className="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline"
       >
-        <Award className="size-3.5" /> View full Compensation & Target details →
+        <Award className="size-3.5" /> View pay and sales target details →
       </Link>
     </div>
   );

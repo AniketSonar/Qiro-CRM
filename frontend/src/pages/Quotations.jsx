@@ -1034,9 +1034,9 @@ export default function Quotations() {
   const handleProforma = (q, percent) => {
     try {
       downloadProformaPdf(q, { percent });
-      setFeedback({ type: "success", message: `Proforma invoice (${percent}%) for quotation #${q.quotation_number} downloaded.` });
+      setFeedback({ type: "success", message: `Advance invoice (${percent}%) for quotation #${q.quotation_number} downloaded.` });
     } catch (err) {
-      setFeedback({ type: "error", message: err.message || "Failed to download proforma invoice" });
+      setFeedback({ type: "error", message: err.message || "Unable to download the advance invoice" });
     }
   };
 
@@ -1243,7 +1243,7 @@ export default function Quotations() {
                     </button>
                     <button
                       onClick={() => setProformaFor(q)}
-                      title="Download Proforma Invoice"
+                      title="Download advance invoice"
                       className="p-1.5 rounded-lg border border-border bg-card text-foreground hover:bg-muted transition-colors"
                     >
                       <FileText className="size-3.5" />
@@ -1316,7 +1316,7 @@ export default function Quotations() {
           const result = await shareProformaPdf(proformaFor, { percent });
           setFeedback({
             type: "success",
-            message: result === "shared" ? "Proforma shared." : "Proforma downloaded."
+            message: result === "shared" ? "Advance invoice shared." : "Advance invoice downloaded."
           });
         }}
       />

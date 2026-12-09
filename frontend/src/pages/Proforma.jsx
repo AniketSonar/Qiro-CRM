@@ -39,8 +39,8 @@ export default function Proforma() {
 
   return (
     <AppShell
-      title="Proforma"
-      subtitle={`${quotations.length} quotations available for proforma invoices`}
+      title="Advance invoices"
+      subtitle={`${quotations.length} quotations available to create advance invoices`}
       actions={
         <SearchField
           value={query}
@@ -88,7 +88,7 @@ export default function Proforma() {
                 <Td className="numeric text-xs text-muted-foreground">{formatDate(q.created_at)}</Td>
                 <Td className="text-right">
                   <GhostButton onClick={() => setSelected(q)}>
-                    <FileText className="size-4" /> Create proforma
+                    <FileText className="size-4" /> Create advance invoice
                   </GhostButton>
                 </Td>
               </tr>
@@ -101,12 +101,12 @@ export default function Proforma() {
         onClose={() => setSelected(null)}
         onConfirm={(percent) => {
           downloadProformaPdf(selected, { percent });
-          setFeedback(`Proforma (${percent}%) for quotation #${selected.quotation_number} downloaded.`);
+          setFeedback(`Advance invoice (${percent}%) for quotation #${selected.quotation_number} downloaded.`);
           setSelected(null);
         }}
         onShare={async (percent) => {
           const result = await shareProformaPdf(selected, { percent });
-          setFeedback(result === "shared" ? "Proforma shared." : "Proforma downloaded.");
+          setFeedback(result === "shared" ? "Advance invoice shared." : "Advance invoice downloaded.");
         }}
       />
     </AppShell>

@@ -20,7 +20,7 @@ import { BulkBar, SelectTd, SelectTh, useSelection } from "../components/crm/bul
 import { crud, personLabel, useFollowUps, useLookups } from "../lib/crm-store";
 
 const TYPES = ["CALL", "EMAIL", "WHATSAPP", "MEETING", "DEMO", "OTHER"];
-const pills = ["All", "Overdue", "Today", "Upcoming", "Done", "Cancelled"];
+const pills = ["All", "Late", "Today", "Upcoming", "Done", "Cancelled"];
 
 const channelIcon = {
   Call: Phone,
@@ -54,7 +54,7 @@ export function FollowUpForm({ open, mode, row, lookups, onClose }) {
       open={open}
       wide
       title={mode === "edit" ? "Edit follow-up" : "Schedule follow-up"}
-      description="Set the channel, the time and who owns it."
+      description="Choose how and when to follow up, and who will do it."
       submitLabel={mode === "edit" ? "Save changes" : "Schedule"}
       onClose={onClose}
       onSubmit={submit}
@@ -71,7 +71,7 @@ export function FollowUpForm({ open, mode, row, lookups, onClose }) {
             ))}
           </Select>
         </Field>
-        <Field label="Type" required>
+        <Field label="Contact method" required>
           <Select name="follow_up_type" defaultValue={raw.follow_up_type ?? "CALL"}>
             {TYPES.map((t) => (
               <option key={t} value={t}>
@@ -80,7 +80,7 @@ export function FollowUpForm({ open, mode, row, lookups, onClose }) {
             ))}
           </Select>
         </Field>
-        <Field label="When" required>
+        <Field label="Date and time" required>
           <Input
             type="datetime-local"
             name="scheduled_at"
@@ -88,7 +88,7 @@ export function FollowUpForm({ open, mode, row, lookups, onClose }) {
             defaultValue={toLocalInput(raw.scheduled_at) || toLocalInput(new Date().toISOString())}
           />
         </Field>
-        <Field label="Assigned to">
+        <Field label="Who will do it?">
           <Select name="assigned_to" defaultValue={raw.assigned_to ?? ""}>
             <option value="">Me</option>
             {users.map((u) => (
@@ -99,7 +99,7 @@ export function FollowUpForm({ open, mode, row, lookups, onClose }) {
           </Select>
         </Field>
         <Field label="Notes" className="sm:col-span-2">
-          <Textarea name="notes" defaultValue={raw.notes ?? ""} placeholder="Purpose of this touch…" />
+          <Textarea name="notes" defaultValue={raw.notes ?? ""} placeholder="What should you discuss?" />
         </Field>
       </div>
     </FormModal>
@@ -111,7 +111,7 @@ function CompleteForm({ open, row, outcomes, onClose }) {
     <FormModal
       key={`done-${row?.id}-${open}`}
       open={open}
-      title="Log outcome"
+      title="Complete follow-up"
       description={row ? `${row.channel} with ${row.lead}` : ""}
       submitLabel="Mark complete"
       onClose={onClose}
@@ -123,7 +123,7 @@ function CompleteForm({ open, row, outcomes, onClose }) {
     >
       <div className="space-y-4">
         {outcomes.length > 0 ? (
-          <Field label="Outcome">
+          <Field label="Result">
             <Select name="outcome_id" defaultValue="">
               <option value="">Not set</option>
               {outcomes.map((o) => (
@@ -156,7 +156,7 @@ function PastFollowUps({ row }) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{item.channel}</span>
               <span className="text-sm text-muted-foreground">{item.due}</span>
-              <Chip tone={statusTone(item.status)} dot>{item.status}</Chip>
+              <Chip tone={statusTone(item.status)} dot>{item.status === "Overdue" ? "Late" : item.status}</Chip>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">
               {item.note}{item.outcome !== "—" ? ` · Outcome: ${item.outcome}` : ""}
@@ -214,7 +214,7 @@ export default function FollowUps() {
         .join(" ")
         .toLowerCase()
         .includes(q);
-      return matchQ && (pill === "All" || f.status === pill);
+      return matchQ && (pill === "All" || f.status === (pill === "Late" ? "Overdue" : pill));
     });
   }, [groupedFollowUps, query, pill]);
 
@@ -228,11 +228,11 @@ export default function FollowUps() {
 
   return (
     <AppShell
-      title="Follow up"
-      subtitle={`Step 2 · ${count("Overdue")} overdue · ${groupedFollowUps.length} leads, ${followUps.length} records`}
+      title="Follow-ups"
+      subtitle={`${count("Overdue")} late · ${groupedFollowUps.length} leads, ${followUps.length} follow-ups`}
       actions={
         <>
-          <GhostButton onClick={() => setPill("Overdue")}>Show overdue</GhostButton>
+          <GhostButton onClick={() => setPill("Late")}>Show late</GhostButton>
           <button
             onClick={() => setForm({ mode: "create" })}
             className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
@@ -243,7 +243,7 @@ export default function FollowUps() {
       }
     >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Overdue" value={String(count("Overdue"))} hint="clear these first" />
+        <StatCard label="Late" value={String(count("Overdue"))} hint="Handle these first" />
         <StatCard label="Due today" value={String(count("Today"))} hint="today's touches" />
         <StatCard label="Upcoming" value={String(count("Upcoming"))} hint="scheduled ahead" />
         <StatCard label="Completed" value={String(count("Done"))} hint="logged outcomes" />
@@ -337,7 +337,7 @@ export default function FollowUps() {
                   <Td className="numeric text-sm">{f.due}</Td>
                   <Td>
                     <Chip tone={statusTone(f.status)} dot>
-                      {f.status}
+                      {f.status === "Overdue" ? "Late" : f.status}
                     </Chip>
                   </Td>
                   <Td>

@@ -25,7 +25,7 @@ export function OverdueReminder() {
     const stamp = `qiro.overdue.notified.${new Date().toDateString()}.${overdue.length}`;
     if (sessionStorage.getItem(stamp)) return;
     sessionStorage.setItem(stamp, "1");
-    new Notification("Overdue follow-ups", {
+    new Notification("Late follow-ups", {
       body: `${overdue.length} follow-up${overdue.length > 1 ? "s" : ""} need attention.`
     });
   }, [overdue.length]);
@@ -50,7 +50,7 @@ export function OverdueReminder() {
       </span>
       <div className="min-w-0">
         <p className="text-sm font-bold">
-          {overdue.length} overdue follow-up{overdue.length > 1 ? "s" : ""}
+          {overdue.length} late follow-up{overdue.length > 1 ? "s" : ""}
         </p>
         <p className="truncate text-xs text-muted-foreground">
           Oldest: {overdue[0].lead} · {overdue[0].channel} · {overdue[0].due}
@@ -61,7 +61,7 @@ export function OverdueReminder() {
           to="/agenda"
           className="brand-surface inline-flex h-9 items-center rounded-xl px-3 text-xs font-bold text-primary-foreground"
         >
-          Review agenda
+          Review schedule
         </Link>
         <button
           type="button"

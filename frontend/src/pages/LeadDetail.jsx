@@ -217,7 +217,7 @@ function TouchForm({ open, leadId, kind, row, users, onClose }) {
           <Textarea
             name="notes"
             defaultValue={raw.notes ?? ""}
-            placeholder={meeting ? "Agenda, location or meeting link…" : "Purpose of this touch…"}
+            placeholder={meeting ? "Meeting plan, location or meeting link…" : "What should you discuss?"}
           />
         </Field>
       </div>
@@ -392,7 +392,7 @@ function TouchCard({ row, onComplete, onCancel, onEdit }) {
           <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
             Assigned to {row.assigned_user ?? "—"}
             <Chip tone={fuTone(row.status)} dot>
-              {String(row.status).toUpperCase()}
+              {String(row.status).toLowerCase() === "overdue" ? "Late" : titleCase(row.status)}
             </Chip>
           </p>
           {row.notes ? <p className="mt-2 text-sm">{row.notes}</p> : null}
