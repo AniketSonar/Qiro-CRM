@@ -456,6 +456,14 @@ export function useDashboard() {
     const repPerformance = [...repMap.values()]
       .sort((a, b) => b.collected - a.collected)
       .slice(0, 6);
+    const allRepRevenue = [...repMap.values()];
+    const totalRepRevenue = allRepRevenue.reduce((sum, row) => sum + row.collected, 0);
+    const repRevenueShares = allRepRevenue
+      .map((row) => ({
+        ...row,
+        percent: totalRepRevenue > 0 ? (row.collected / totalRepRevenue) * 100 : 0
+      }))
+      .sort((a, b) => b.percent - a.percent);
 
     return {
       loading: leads.loading || deals.loading || followUps.loading || sales.loading,
@@ -467,9 +475,11 @@ export function useDashboard() {
       sourceSplit,
       stageFunnel,
       revenueTrend,
+      invoiceRevenue: collected,
       sourceLive: leads.live,
       revenueLive: sales.live,
-      repPerformance
+      repPerformance,
+      repRevenueShares
     };
   }, [leads, deals, followUps, sales]);
 }

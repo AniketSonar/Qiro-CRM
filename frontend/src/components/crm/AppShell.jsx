@@ -33,6 +33,7 @@ const navItems = [
   { to: "/leads", label: "Leads", icon: Target },
   { to: "/follow-ups", label: "Follow-up", icon: Clock, badgeKey: "followUps" },
   { to: "/quotations", label: "Quotation", icon: FileText },
+  { to: "/proforma", label: "Proforma", icon: FileText, adminOnly: true },
   { to: "/invoices", label: "Invoice", icon: Receipt },
   { to: "/customers", label: "Customers", icon: Building2 },
   { to: "/target", label: "Target", icon: Target },
@@ -40,7 +41,12 @@ const navItems = [
   { to: "/reports", label: "Report", icon: BarChart3 },
   { to: "/notifications", label: "Notification", icon: Bell, badgeKey: "notifications" },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/users", label: "Users & roles", icon: ShieldCheck, adminOnly: true }
+  { to: "/users", label: "Users & Roles", icon: ShieldCheck, adminOnly: true }
+];
+const adminNavOrder = [
+  "/", "/users", "/agenda", "/pipeline", "/leads", "/follow-ups",
+  "/quotations", "/proforma", "/invoices", "/activities",
+  "/notifications", "/calendar", "/reports"
 ];
 function Rail({ collapsed, onToggle, mobileOpen, onClose }) {
   const { user } = useAuth();
@@ -60,7 +66,9 @@ function Rail({ collapsed, onToggle, mobileOpen, onClose }) {
   const location = useLocation();
   const pathname = location.pathname;
   const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
-  const items = navItems.filter((item) => !item.adminOnly || isAdmin);
+  const items = isAdmin
+    ? adminNavOrder.map((to) => navItems.find((item) => item.to === to)).filter(Boolean)
+    : navItems.filter((item) => !item.adminOnly);
   return <>
     <button
       type="button"
