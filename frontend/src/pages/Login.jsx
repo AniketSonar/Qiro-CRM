@@ -31,42 +31,59 @@ export default function Login() {
     <main className="min-h-screen bg-white lg:grid lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)]">
       <section className="relative isolate flex min-h-[300px] flex-col items-center overflow-hidden bg-primary px-6 py-8 text-white sm:px-10 lg:min-h-screen lg:py-10">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_18%_8%,rgba(73,186,202,0.3),transparent_44%),linear-gradient(150deg,#08758c_0%,#01526d_52%,#063b53_100%)]" />
-        <div className="pointer-events-none absolute -bottom-36 -left-28 -z-10 size-[24rem] rounded-full border border-white/10 sm:size-[32rem]" />
-        <div className="pointer-events-none absolute -bottom-24 -left-16 -z-10 size-[20rem] rounded-full border border-white/10 sm:size-[28rem]" />
+        <img
+          src="/qiro_logo.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 -left-16 w-64 opacity-[0.07] brightness-0 invert sm:w-80 lg:-bottom-20 lg:-left-20 lg:w-[24rem]"
+        />
 
-        <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:mt-12 sm:text-4xl lg:mt-[12vh]">
+        <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:mt-12 sm:text-4xl lg:mt-[14vh]">
           Welcome to
         </h2>
         <img
           src="/qiro_login_logo.png"
           alt="QIRO TECH Innovation Pvt. Ltd."
-          className="mt-8 w-[min(82%,362px)] rounded-sm object-contain shadow-xl lg:mt-16"
+          className="mt-8 w-[min(82%,362px)] object-contain lg:mt-16"
         />
-        <p className="mt-8 max-w-md text-center text-base leading-relaxed text-white/90 sm:text-lg lg:mt-16">
-          Every lead. Every relationship. One place.
+        <p className="mt-8 text-center text-base leading-relaxed text-white/90 sm:text-lg lg:mt-16">
+          Customer relationships, made simple.
         </p>
-        <p className="mt-auto hidden pt-10 text-sm text-white/70 lg:block">QIRO CRM</p>
         <svg
           aria-hidden="true"
-          className="pointer-events-none absolute -right-px top-0 hidden h-full w-16 lg:block"
-          viewBox="0 0 64 900"
+          className="pointer-events-none absolute -right-px top-0 hidden h-full w-32 lg:block"
+          viewBox="0 0 128 900"
           preserveAspectRatio="none"
         >
           <path
-            d="M64 0H44C16 50 54 88 34 132C14 176 54 211 36 257C18 302 57 341 34 390C13 438 52 475 31 523C10 570 53 612 34 659C14 707 53 748 31 795C15 836 43 869 30 900H64Z"
+            d="M128 0H68C42 37 88 67 60 105C32 143 84 172 57 211C30 250 83 280 55 320C27 360 81 390 53 430C25 470 80 500 52 540C24 580 79 610 51 650C23 690 79 720 51 760C24 800 78 837 47 900H128Z"
+            fill="#a8d7e1"
+          />
+          <path
+            d="M128 0H89C65 39 106 68 78 107C51 145 103 175 76 214C49 252 101 283 74 322C46 362 99 393 72 432C45 471 98 502 70 542C43 581 96 612 69 652C42 691 96 723 68 762C42 800 94 839 62 900H128Z"
+            fill="#d5edf1"
+          />
+          <path
+            d="M128 0H110C85 37 119 68 93 106C67 144 119 174 91 213C64 252 117 282 89 322C61 361 115 392 87 432C60 471 114 502 86 542C58 581 112 612 84 652C57 691 111 723 83 762C57 801 109 839 76 900H128Z"
             fill="white"
           />
         </svg>
       </section>
 
-      <section className="flex min-h-[calc(100vh-300px)] items-center justify-center px-6 py-12 sm:px-10 lg:min-h-screen lg:px-12 xl:px-20">
-        <div className="w-full max-w-[420px]">
+      <section className="relative flex min-h-[calc(100vh-300px)] items-center justify-center overflow-hidden px-6 py-12 sm:px-10 lg:min-h-screen lg:px-12 xl:px-20">
+        <img
+          src="/qiro_logo.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-12 -right-16 w-64 opacity-[0.045] sm:w-80 lg:-bottom-20 lg:-right-20 lg:w-[24rem]"
+        />
+        <div className="relative z-10 w-full max-w-[360px]">
           <div className="mb-8">
             <h1 className="font-display text-4xl font-extrabold tracking-tight text-primary sm:text-5xl">Log in</h1>
-            <p className="mt-3 text-base text-muted-foreground">Please enter your credentials to log in.</p>
+            <p className="mt-3 text-base text-neutral-600">Please fill in your credentials to log in.</p>
           </div>
 
-          <form className="space-y-6" onSubmit={onSubmit}>
+          <form className="space-y-5" onSubmit={onSubmit}>
             <div>
               <label htmlFor="email" className="sr-only">Email address</label>
               <input
@@ -78,7 +95,7 @@ export default function Login() {
                 autoComplete="email"
                 placeholder="Email"
                 aria-label="Email address"
-                className="h-12 w-full border-0 border-b border-neutral-400 bg-transparent px-0 text-base text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-0"
+                className="h-12 w-full border-0 border-b border-neutral-400 bg-transparent px-0 text-base text-neutral-800 outline-none transition placeholder:text-neutral-500 focus:border-primary focus:ring-0"
               />
             </div>
 
@@ -93,7 +110,7 @@ export default function Login() {
                   required
                   autoComplete="current-password"
                   placeholder="Password"
-                  className="h-12 w-full border-0 border-b border-neutral-400 bg-transparent px-0 pr-12 text-base text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-0"
+                  className="h-12 w-full border-0 border-b border-neutral-400 bg-transparent px-0 pr-12 text-base text-neutral-800 outline-none transition placeholder:text-neutral-500 focus:border-primary focus:ring-0"
                 />
                 <button
                   type="button"
@@ -115,13 +132,13 @@ export default function Login() {
             <button
               type="submit"
               disabled={busy}
-              className="brand-surface mx-auto mt-3 inline-flex h-12 w-full items-center justify-center rounded-lg text-base font-bold text-primary-foreground shadow-float transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70 sm:w-52"
+              className="brand-surface mx-auto mt-8 inline-flex h-12 w-full items-center justify-center rounded-lg text-base font-bold text-primary-foreground shadow-float transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70 sm:w-44"
             >
               {busy ? "Logging in..." : "Log in"}
             </button>
 
-            <p className="pt-1 text-center text-sm italic text-muted-foreground">
-              Need access? Contact your administrator.
+            <p className="pt-1 text-center text-sm italic text-neutral-500">
+              Do not share your login credentials with anyone.
             </p>
           </form>
         </div>
