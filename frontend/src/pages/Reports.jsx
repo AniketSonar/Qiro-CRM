@@ -19,8 +19,9 @@ import { jsPDF } from "jspdf";
 import { AppShell } from "../components/crm/AppShell";
 import { SalespersonFilter } from "../components/crm/SalespersonFilter";
 import { Panel, StatCard } from "../components/crm/ui-bits";
-import { useDashboard, useLookups } from "../lib/crm-store";
-import { getSalespeople } from "../lib/salespeople";
+import { currency } from "../lib/crm-data";
+import { useDashboard, useLookups, useMySalary, useQuotations, useSalaries } from "../lib/crm-store";
+import { filterBySalesperson, getSalespeople } from "../lib/salespeople";
 import { useAuth } from "../lib/auth";
 const pieColors = [
   "var(--color-chart-1)",
@@ -44,8 +45,91 @@ export default function Reports() {
   const selectedSalesperson = isAdmin
     ? salespeople.find((person) => String(person.id) === selectedSalespersonId)
     : null;
-  const { kpis, repPerformance, revenueTrend, sourceSplit, stageFunnel } =
-    useDashboard(selectedSalesperson);
+  const effectiveSalesperson =
+    selectedSalesperson ??
+    (String(user?.role ?? "").toUpperCase() === "SALES_PERSON"
+      ? { id: user.id, name: user.name }
+      : null);
+  const {
+    leads,
+    loading: dashboardLoading,
+    repPerformance,
+    revenueTrend,
+    sourceSplit,
+    stageFunnel
+  } = useDashboard(effectiveSalesperson);
+  const { data: quotations, loading: quotationsLoading } = useQuotations();
+  const { data: salaryProfiles, loading: salariesLoading } = useSalaries(isAdmin);
+  const { data: mySalaryProfile, loading: mySalaryLoading } = useMySalary(!isAdmin);
+  const visibleQuotations = filterBySalesperson(quotations, effectiveSalesperson);
+  const sentQuotations = visibleQuotations.filter(
+    (quotation) => String(quotation.status ?? "").toUpperCase() === "SENT"
+  );
+  const reportProfiles = isAdmin
+    ? salaryProfiles.filter((profile) => profile.user?.role === "SALES_PERSON")
+    : mySalaryProfile
+      ? [mySalaryProfile]
+      : [];
+  const selectedProfile = selectedSalesperson
+    ? reportProfiles.find((profile) => String(profile.user?.id) === String(selectedSalesperson.id))
+    : null;
+  const scopedProfiles = selectedSalesperson
+    ? selectedProfile
+      ? [selectedProfile]
+      : []
+    : reportProfiles;
+  const targetAmount = scopedProfiles.reduce(
+    (total, profile) => total + (Number(profile.target?.targetAmount) || 0),
+    0
+  );
+  const achievedTarget = scopedProfiles.reduce(
+    (total, profile) => total + (Number(profile.target?.achievedSales) || 0),
+    0
+  );
+  const targetCompletion = targetAmount > 0 ? (achievedTarget / targetAmount) * 100 : 0;
+  const incentiveRates = scopedProfiles
+    .map((profile) => Number(profile.target?.incentivePercent))
+    .filter(Number.isFinite);
+  const incentiveRate = selectedSalesperson
+    ? incentiveRates[0]
+    : incentiveRates.length
+      ? incentiveRates.reduce((total, rate) => total + rate, 0) / incentiveRates.length
+      : undefined;
+  const profileLoading = isAdmin ? salariesLoading : mySalaryLoading;
+  const percentLabel = (value) =>
+    `${Number(value.toFixed(1)).toString()}%`;
+  const reportCards = [
+    {
+      label: "Leads received",
+      value: dashboardLoading ? "—" : String(leads.length),
+      hint: effectiveSalesperson?.name ?? "Across all salespeople"
+    },
+    {
+      label: "Quotations sent",
+      value: quotationsLoading ? "—" : String(sentQuotations.length),
+      hint: "Successfully sent quotations"
+    },
+    {
+      label: "Target achieved",
+      value: profileLoading ? "—" : scopedProfiles.length ? currency(achievedTarget) : "—",
+      ...(targetAmount > 0 && {
+        delta: `${percentLabel(targetCompletion)} of ${currency(targetAmount)}`,
+        trend: targetCompletion >= 100 ? "up" : "down"
+      }),
+      hint: profileLoading
+        ? "Loading monthly target"
+        : targetAmount > 0
+          ? "Monthly sales against target"
+          : "No target configured"
+    },
+    {
+      label: "Incentive percentage",
+      value: profileLoading || incentiveRate === undefined ? "—" : percentLabel(incentiveRate),
+      hint: effectiveSalesperson
+        ? "Configured for this salesperson"
+        : "Average rate across salespeople"
+    }
+  ];
   const downloadReport = () => {
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const margin = 44;
@@ -86,7 +170,10 @@ export default function Reports() {
     doc.text(`Generated ${new Date().toLocaleDateString("en-IN")}`, margin, y);
     y += 25;
 
-    section("Summary", kpis.map((item) => `${item.label}: ${item.value} (${item.delta})`));
+    section(
+      "Summary",
+      reportCards.map((item) => `${item.label}: ${item.value}${item.delta ? ` (${item.delta})` : ""}`)
+    );
     section(
       "Collected revenue by rep (INR lakh)",
       repPerformance.map((item) => `${item.rep}: ${item.collected}`)
@@ -122,7 +209,7 @@ export default function Reports() {
         />
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((item) => <StatCard key={item.label} {...item} />)}
+        {reportCards.map((item) => <StatCard key={item.label} {...item} />)}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
