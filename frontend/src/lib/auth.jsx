@@ -35,12 +35,12 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = useCallback(async (username, password) => {
+  const login = useCallback(async (username, password, remember = true) => {
     const res = await api.post("/auth/login", { username, password }, { auth: false });
     const token = res?.data?.token;
     const me = res?.data?.user ?? null;
     if (!token) throw new Error("Login failed — no token returned");
-    setSession(token, me);
+    setSession(token, me, remember);
     setUser(me);
     return me;
   }, []);

@@ -2,18 +2,38 @@ const BASE = import.meta.env.VITE_API_URL ?? "/api";
 const TOKEN_KEY = "qiro.token";
 const USER_KEY = "qiro.user";
 
-const getToken = () => localStorage.getItem(TOKEN_KEY);
-const setSession = (token, user) => {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+const getStoredValue = (key) => localStorage.getItem(key) ?? sessionStorage.getItem(key);
+const getToken = () => getStoredValue(TOKEN_KEY);
+const setSession = (token, user, remember = true) => {
+  let storage = remember ? localStorage : sessionStorage;
+  let otherStorage = remember ? sessionStorage : localStorage;
+
+  if (!token) {
+    if (localStorage.getItem(TOKEN_KEY)) {
+      storage = localStorage;
+      otherStorage = sessionStorage;
+    } else if (sessionStorage.getItem(TOKEN_KEY)) {
+      storage = sessionStorage;
+      otherStorage = localStorage;
+    }
+  }
+
+  if (token) {
+    storage.setItem(TOKEN_KEY, token);
+    otherStorage.removeItem(TOKEN_KEY);
+    otherStorage.removeItem(USER_KEY);
+  }
+  if (user) storage.setItem(USER_KEY, JSON.stringify(user));
 };
 const clearSession = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
 };
 const getStoredUser = () => {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = getStoredValue(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;

@@ -28,7 +28,7 @@ import { AuthProvider, RequireAuth, RequireAdmin, useAuth } from "./lib/auth";
 const TITLES = {
   "/": "Qiro CRM — Sales Dashboard",
   "/leads": "Leads — Qiro CRM",
-  "/pipeline": "Sales progress — Qiro CRM",
+  "/pipeline": "Pipeline — Qiro CRM",
   "/follow-ups": "Follow-ups — Qiro CRM",
   "/deals": "Deals — Qiro CRM",
   "/quotations": "Quotations — Qiro CRM",

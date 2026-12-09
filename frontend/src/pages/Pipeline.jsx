@@ -76,7 +76,7 @@ export default function Pipeline() {
 
   return (
     <AppShell
-      title="Sales progress"
+      title="Pipeline"
       subtitle={
         loading
           ? "Loading board…"

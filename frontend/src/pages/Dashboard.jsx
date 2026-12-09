@@ -751,7 +751,7 @@ export default function Dashboard() {
           to="/pipeline"
           className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
         >
-          View sales progress <ArrowRight className="size-4" />
+          View pipeline <ArrowRight className="size-4" />
         </Link>
       </div>
     }
