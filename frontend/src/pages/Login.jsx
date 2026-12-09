@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 
 export default function Login() {
   const { login } = useAuth();
@@ -28,109 +28,117 @@ export default function Login() {
   };
 
   return (
-    <main className="h-screen w-full overflow-hidden bg-background p-1.5 pb-2 sm:p-2 sm:pb-3 lg:p-3 lg:pb-5">
-      <div className="mx-auto flex h-[calc(100vh-0.5rem)] w-full max-w-[1460px] overflow-hidden rounded-[30px] border border-border bg-primary shadow-float sm:h-[calc(100vh-0.75rem)] lg:h-[calc(100vh-1.75rem)]">
-        <div className="grid h-full w-full lg:grid-cols-[1.03fr_1fr]">
-          <section className="relative hidden overflow-hidden bg-primary p-6 lg:flex lg:flex-col lg:justify-between">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(255,255,255,0.12),transparent_20%),radial-gradient(circle_at_80%_78%,rgba(255,255,255,0.12),transparent_18%),linear-gradient(180deg,rgba(255,255,255,0.05),transparent_30%,rgba(0,0,0,0.06))]" />
-            <div className="absolute -top-2 left-2 h-[1700px] w-[1700px] rounded-[38%] bg-white/8 blur-[2px]" /> 
-            <div className="relative z-10 flex items-center gap-3 pt-2">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white p-1.5 shadow-lg">
-                <img src="/qiro_logo.png" alt="QIRO CRM logo" className="size-full object-contain" />
-              </span>
-              <p className="font-display text-[1.7rem] font-black tracking-[-0.06em] text-white">QIRO CRM</p>
-            </div>
+    <main className="min-h-screen bg-white lg:grid lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)]">
+      <section className="relative isolate flex min-h-[260px] flex-col justify-between overflow-hidden bg-primary px-6 py-7 text-white sm:px-10 lg:min-h-screen lg:px-[clamp(2.5rem,7vw,7.5rem)] lg:py-10">
+        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_18%_8%,rgba(73,186,202,0.3),transparent_44%),linear-gradient(150deg,#08758c_0%,#01526d_52%,#063b53_100%)]" />
+        <div className="pointer-events-none absolute -bottom-36 -left-28 -z-10 size-[24rem] rounded-full border border-white/10 sm:size-[32rem]" />
+        <div className="pointer-events-none absolute -bottom-24 -left-16 -z-10 size-[20rem] rounded-full border border-white/10 sm:size-[28rem]" />
 
-            <div className="relative z-10 max-w-[470px] pb-6 text-white">
-              <h2 className="font-display text-[clamp(2.9rem,3vw,5.2rem)] font-black leading-[1] tracking-[-0.06em] text-white">
-                Every lead followed up. Every deal accounted for.
-              </h2>
-
-              <p className="mt-6 max-w-[430px] text-[clamp(1rem,1.7vw,1.15rem)] leading-relaxed text-white/80">
-                A CRM shaped around the four steps your team actually runs — capture, follow up, develop, convert.
-              </p>
-            </div>
-          </section>
-
-          <section className="relative flex items-center justify-center bg-background px-5 py-8 sm:px-8 lg:px-10">
-            <div className="absolute inset-0 bg-primary-soft/35" />
-
-            <div className="relative z-10 w-full max-w-[560px] rounded-[30px] border border-border bg-card/90 p-5 shadow-float lg:p-7">
-              
-
-              <h1 className="text-center font-display text-[2.3rem] font-black leading-none tracking-[-0.05em] text-foreground">
-                Welcome back
-              </h1>
-
-              <form className="mt-6 space-y-4" onSubmit={onSubmit}>
-                <div>
-                  <label htmlFor="email" className="mb-2 block text-base font-medium text-foreground">
-                    Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      id="email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                      autoComplete="email"
-                      placeholder="Enter your email address"
-                      className="h-14 w-full rounded-2xl border border-input bg-card pl-12 pr-4 text-base text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="password" className="mb-2 block text-base font-medium text-foreground">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      autoComplete="current-password"
-                      placeholder="••••••••••"
-                      className="h-14 w-full rounded-2xl border border-input bg-card pl-12 pr-12 text-base text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
-                    />
-                    <button
-                      type="button"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      onClick={() => setShowPassword((value) => !value)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-                    >
-                      {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-                    </button>
-                  </div>
-                </div>
-
-                {error ? (
-                  <p className="rounded-xl border border-[#f9c7c1] bg-[#fff1f0] px-3 py-2 text-sm font-medium text-[#c64d49]">
-                    {error}
-                  </p>
-                ) : null}
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="brand-surface inline-flex h-14 w-full items-center justify-center rounded-2xl text-base font-bold text-primary-foreground shadow-float transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {busy ? "Logging in..." : "Login"}
-                </button>
-
-                <p className="mt-2 text-center text-sm text-muted-foreground">
-                  Need an account? Ask your administrator to invite you.
-                </p>
-              </form>
-            </div>
-          </section>
+        <div className="flex items-center gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white p-1.5 shadow-lg">
+            <img src="/qiro_logo.png" alt="QIRO CRM logo" className="size-full object-contain" />
+          </span>
+          <div>
+            <p className="font-display text-lg font-extrabold tracking-tight">QIRO CRM</p>
+            <p className="text-xs font-medium tracking-[0.16em] text-white/70">CUSTOMER RELATIONSHIP MANAGEMENT</p>
+          </div>
         </div>
-      </div>
+
+        <div className="my-10 max-w-xl lg:my-0 lg:pb-12">
+          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.22em] text-cyan-100/80">Welcome to QIRO</p>
+          <h2 className="font-display text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[clamp(3rem,5vw,5rem)]">
+            Make every customer connection count.
+          </h2>
+          <p className="mt-5 max-w-lg text-base leading-relaxed text-white/75 sm:text-lg">
+            Keep your leads, conversations, and opportunities moving forward — all in one place.
+          </p>
+        </div>
+
+        <p className="hidden text-sm text-white/60 lg:block">A clearer view of every relationship.</p>
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-px top-0 hidden h-full w-16 lg:block"
+          viewBox="0 0 64 900"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M64 0H44C16 50 54 88 34 132C14 176 54 211 36 257C18 302 57 341 34 390C13 438 52 475 31 523C10 570 53 612 34 659C14 707 53 748 31 795C15 836 43 869 30 900H64Z"
+            fill="white"
+          />
+        </svg>
+      </section>
+
+      <section className="flex min-h-[calc(100vh-260px)] items-center justify-center px-6 py-12 sm:px-10 lg:min-h-screen lg:px-12 xl:px-20">
+        <div className="w-full max-w-md">
+          <div className="mb-9">
+            <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-primary">Your workspace</p>
+            <h1 className="font-display text-4xl font-extrabold tracking-tight text-primary sm:text-5xl">Log in</h1>
+            <p className="mt-3 text-base text-muted-foreground">Enter your credentials to access your account.</p>
+          </div>
+
+          <form className="space-y-7" onSubmit={onSubmit}>
+            <div>
+              <label htmlFor="email" className="mb-2 block text-sm font-semibold text-foreground">
+                Email address
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                placeholder="name@company.com"
+                className="h-12 w-full border-0 border-b-2 border-border bg-transparent px-0 text-base text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-0"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="password" className="mb-2 block text-sm font-semibold text-foreground">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="h-12 w-full border-0 border-b-2 border-border bg-transparent px-0 pr-12 text-base text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-0"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted-foreground transition hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+                </button>
+              </div>
+            </div>
+
+            {error ? (
+              <p role="alert" className="rounded-lg border border-[#f9c7c1] bg-[#fff1f0] px-3 py-2 text-sm font-medium text-[#c64d49]">
+                {error}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="brand-surface inline-flex h-12 w-full items-center justify-center rounded-xl text-base font-bold text-primary-foreground shadow-float transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70 sm:w-56"
+            >
+              {busy ? "Logging in..." : "Log in"}
+            </button>
+
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Need an account? Ask your administrator to invite you.
+            </p>
+          </form>
+        </div>
+      </section>
     </main>
   );
 }
