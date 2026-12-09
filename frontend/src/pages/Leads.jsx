@@ -231,9 +231,19 @@ export default function Leads() {
   };
 
   const exportCsv = () => {
-    const header = ["Name", "Company", "Email", "Phone", "Stage", "Value", "Source", "Assigned to"];
+    const header = ["Name", "Company", "Email", "Phone", "Stage", "Value", "Source"];
+    if (isAdmin) header.push("Assigned to");
     const body = rows.map((l) =>
-      [l.name, l.company, l.email, l.phone, l.stage, l.value, l.source, l.owner].map(csvEscape).join(",")
+      [
+        l.name,
+        l.company,
+        l.email,
+        l.phone,
+        l.stage,
+        l.value,
+        l.source,
+        ...(isAdmin ? [l.owner] : [])
+      ].map(csvEscape).join(",")
     );
     const blob = new Blob([[header.join(","), ...body].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -298,14 +308,17 @@ export default function Leads() {
             <Th>Probability</Th>
             <Th className="text-right">Value</Th>
             <Th>Source</Th>
-            <Th>Assigned to</Th>
+            {isAdmin ? <Th>Assigned to</Th> : null}
             <Th>Updated</Th>
             <Th />
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 ? (
-            <EmptyRow colSpan={9} message={loading ? "Loading leads…" : "No leads match this view"} />
+            <EmptyRow
+              colSpan={isAdmin ? 9 : 8}
+              message={loading ? "Loading leads…" : "No leads match this view"}
+            />
           ) : (
             rows.map((l) => (
               <tr
@@ -356,15 +369,17 @@ export default function Leads() {
                     <span className="text-muted-foreground">{l.source}</span>
                   )}
                 </Td>
-                <Td onClick={(e) => e.stopPropagation()}>
-                  {isAdmin && l.owner === "Unassigned" ? (
-                    <button onClick={() => setAssign(l)}>
-                      <Chip tone="warning">Unassigned</Chip>
-                    </button>
-                  ) : (
-                    <span className="text-sm">{l.owner}</span>
-                  )}
-                </Td>
+                {isAdmin ? (
+                  <Td onClick={(e) => e.stopPropagation()}>
+                    {l.owner === "Unassigned" ? (
+                      <button onClick={() => setAssign(l)}>
+                        <Chip tone="warning">Unassigned</Chip>
+                      </button>
+                    ) : (
+                      <span className="text-sm">{l.owner}</span>
+                    )}
+                  </Td>
+                ) : null}
                 <Td className="text-xs text-muted-foreground">{l.updated}</Td>
                 <Td className="text-right" onClick={(e) => e.stopPropagation()}>
                   <RowMenu
