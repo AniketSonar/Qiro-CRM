@@ -9,9 +9,11 @@ import {
   leadTemperatureTone,
   stageTone
 } from "../components/crm/ui-bits";
+import { SalespersonFilter } from "../components/crm/SalespersonFilter";
 import { FilterPills, SearchField } from "../components/crm/form";
 import { currency } from "../lib/crm-data";
 import { crud, invalidate, useLookups, usePipeline } from "../lib/crm-store";
+import { filterBySalesperson, getFilterableSalespeople } from "../lib/salespeople";
 import { LeadForm } from "./Leads";
 import { useAuth } from "../lib/auth";
 
@@ -46,18 +48,27 @@ export default function Pipeline() {
   const [quick, setQuick] = useState(null);
   const [stageFilter, setStageFilter] = useState(PIPELINE_FILTERS[0]);
   const [query, setQuery] = useState("");
+  const [selectedSalespersonId, setSelectedSalespersonId] = useState("");
   const navigate = useNavigate();
+  const salespeople = useMemo(() => getFilterableSalespeople(users), [users]);
+  const selectedSalesperson = salespeople.find(
+    (person) => String(person.id) === selectedSalespersonId
+  );
 
   const visibleLeads = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return leads.filter((lead) =>
+    const assignedLeads =
+      String(user?.role ?? "").toUpperCase() === "ADMIN"
+        ? filterBySalesperson(leads, selectedSalesperson)
+        : leads;
+    return assignedLeads.filter((lead) =>
       (!q || [lead.name, lead.company, lead.email, lead.phone, lead.owner, lead.source, lead.stage]
         .join(" ")
         .toLowerCase()
         .includes(q)) &&
       (stageFilter === "All" || lead.stage === stageFilter)
     );
-  }, [leads, query, stageFilter]);
+  }, [leads, query, stageFilter, selectedSalesperson, user?.role]);
 
   const assignable = users.filter((u) =>
     ["SALES_PERSON", "SALES_MANAGER"].includes(String(u.role).toUpperCase().replace(/\s+/g, "_"))
@@ -87,12 +98,21 @@ export default function Pipeline() {
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterPills options={PIPELINE_FILTERS} value={stageFilter} onChange={setStageFilter} />
-        <SearchField
-          value={query}
-          onChange={setQuery}
-          placeholder="Search pipeline…"
-          className="w-full sm:ml-auto sm:w-72"
-        />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {String(user?.role ?? "").toUpperCase() === "ADMIN" && (
+            <SalespersonFilter
+              users={users}
+              value={selectedSalespersonId}
+              onChange={setSelectedSalespersonId}
+            />
+          )}
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="Search pipeline…"
+            className="w-full sm:ml-auto sm:w-72"
+          />
+        </div>
       </div>
 
       <div className={stageFilter === "All" ? "flex gap-4 overflow-x-auto pb-4" : "pb-4"}>
@@ -205,7 +225,9 @@ export default function Pipeline() {
           })}
       </div>
 
-      {!loading && (query || stageFilter !== "All") && visibleLeads.length === 0 && (
+      {!loading &&
+        (query || stageFilter !== "All" || selectedSalespersonId) &&
+        visibleLeads.length === 0 && (
         <p className="py-8 text-center text-sm text-muted-foreground">No pipeline opportunities match these filters.</p>
       )}
 

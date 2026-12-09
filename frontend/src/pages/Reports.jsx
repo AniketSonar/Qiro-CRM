@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -16,8 +17,11 @@ import {
 import { Download } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { AppShell } from "../components/crm/AppShell";
+import { SalespersonFilter } from "../components/crm/SalespersonFilter";
 import { Panel, StatCard } from "../components/crm/ui-bits";
-import { useDashboard } from "../lib/crm-store";
+import { useDashboard, useLookups } from "../lib/crm-store";
+import { getFilterableSalespeople } from "../lib/salespeople";
+import { useAuth } from "../lib/auth";
 const pieColors = [
   "var(--color-chart-1)",
   "var(--color-chart-2)",
@@ -32,7 +36,16 @@ const tooltipStyle = {
   fontSize: 12
 };
 export default function Reports() {
-  const { kpis, repPerformance, revenueTrend, sourceSplit, stageFunnel } = useDashboard();
+  const { user } = useAuth();
+  const { users } = useLookups();
+  const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
+  const [selectedSalespersonId, setSelectedSalespersonId] = useState("");
+  const salespeople = useMemo(() => getFilterableSalespeople(users), [users]);
+  const selectedSalesperson = isAdmin
+    ? salespeople.find((person) => String(person.id) === selectedSalespersonId)
+    : null;
+  const { kpis, repPerformance, revenueTrend, sourceSplit, stageFunnel } =
+    useDashboard(selectedSalesperson);
   const downloadReport = () => {
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const margin = 44;
@@ -87,10 +100,19 @@ export default function Reports() {
 
     doc.save(`qiro-crm-report-${new Date().toISOString().slice(0, 10)}.pdf`);
   };
-  return <AppShell
-    title="Reports"
-    subtitle={`${new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" })} \u00b7 manager and admin visibility`}
-    actions={<>
+  return (
+    <AppShell
+      title="Reports"
+      subtitle={`${new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" })} \u00b7 manager and admin visibility`}
+      actions={
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {isAdmin && (
+            <SalespersonFilter
+              users={users}
+              value={selectedSalespersonId}
+              onChange={setSelectedSalespersonId}
+            />
+          )}
           <button
             type="button"
             onClick={downloadReport}
@@ -98,8 +120,9 @@ export default function Reports() {
           >
             <Download className="size-4" /> Download PDF
           </button>
-        </>}
-  >
+        </div>
+      }
+    >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((item) => <StatCard key={item.label} {...item} />)}
       </div>
@@ -176,5 +199,6 @@ export default function Reports() {
           </ul>
         </Panel>
       </div>
-    </AppShell>;
+    </AppShell>
+  );
 }

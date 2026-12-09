@@ -1,11 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, CalendarClock, CheckCircle2, ExternalLink, Plus } from "lucide-react";
 import { AppShell } from "../components/crm/AppShell";
+import { SalespersonFilter } from "../components/crm/SalespersonFilter";
 import { Chip, Panel, StatCard } from "../components/crm/ui-bits";
 import { crud, useFollowUps, useLookups } from "../lib/crm-store";
+import { filterBySalesperson, getFilterableSalespeople } from "../lib/salespeople";
+import { useAuth } from "../lib/auth";
 import { FollowUpForm } from "./FollowUps";
-import { useState } from "react";
 
 const MEETING_TYPES = ["MEETING", "DEMO"];
 
@@ -81,19 +83,29 @@ function ScheduleRow({ row, overdue }) {
 export default function Agenda() {
   const { data: followUps, loading } = useFollowUps();
   const lookups = useLookups();
+  const { user } = useAuth();
+  const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
   const [formOpen, setFormOpen] = useState(false);
+  const [selectedSalespersonId, setSelectedSalespersonId] = useState("");
+  const salespeople = useMemo(() => getFilterableSalespeople(lookups.users), [lookups.users]);
+  const selectedSalesperson = salespeople.find(
+    (person) => String(person.id) === selectedSalespersonId
+  );
+  const visibleFollowUps = isAdmin
+    ? filterBySalesperson(followUps, selectedSalesperson)
+    : followUps;
 
   const { overdue, upcoming, today, done } = useMemo(() => {
-    const openRows = followUps.filter((f) => !["Done", "Cancelled"].includes(f.status));
+    const openRows = visibleFollowUps.filter((f) => !["Done", "Cancelled"].includes(f.status));
     const byTime = (a, b) =>
       new Date(a.raw?.scheduled_at ?? 0).getTime() - new Date(b.raw?.scheduled_at ?? 0).getTime();
     return {
       overdue: openRows.filter((f) => f.status === "Overdue").sort(byTime),
       today: openRows.filter((f) => f.status === "Today").sort(byTime),
       upcoming: openRows.filter((f) => f.status === "Upcoming").sort(byTime),
-      done: followUps.filter((f) => f.status === "Done").length
+      done: visibleFollowUps.filter((f) => f.status === "Done").length
     };
-  }, [followUps]);
+  }, [visibleFollowUps]);
 
   return (
     <AppShell
@@ -105,13 +117,22 @@ export default function Agenda() {
         year: "numeric"
       })}
       actions={
-        <button
-          type="button"
-          onClick={() => setFormOpen(true)}
-          className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
-        >
-          <Plus className="size-4" /> Add to agenda
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {isAdmin && (
+            <SalespersonFilter
+              users={lookups.users}
+              value={selectedSalespersonId}
+              onChange={setSelectedSalespersonId}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => setFormOpen(true)}
+            className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
+          >
+            <Plus className="size-4" /> Add to agenda
+          </button>
+        </div>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
