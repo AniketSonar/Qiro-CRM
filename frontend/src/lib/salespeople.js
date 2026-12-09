@@ -11,7 +11,7 @@ export const getSalespeople = (users) =>
 export const filterBySalesperson = (rows, salesperson) => {
   if (!salesperson) return rows;
   return rows.filter((row) => {
-    const raw = row.raw ?? {};
+    const raw = row.raw ?? row;
     const assignedTo = raw.assigned_to ?? raw.assigned_to_id ?? raw.assigned_user_id;
     if (assignedTo !== undefined && assignedTo !== null && assignedTo !== "") {
       return String(assignedTo) === String(salesperson.id);

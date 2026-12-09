@@ -82,7 +82,7 @@ export function invalidate() {
 }
 
 /** Fetches on mount and after any mutation; demo rows only if the call fails. */
-function useApi(path, mapper, fallback, cacheKey = path) {
+function useApi(path, mapper, fallback, cacheKey = path, enabled = true) {
   const [state, setState] = useState({ data: [], loading: true, error: null, live: false });
   const [v, setV] = useState(version);
   const user = getStoredUser();
@@ -96,6 +96,12 @@ function useApi(path, mapper, fallback, cacheKey = path) {
 
   useEffect(() => {
     let alive = true;
+    if (!enabled) {
+      setState({ data: fallback, loading: false, error: null, live: false });
+      return () => {
+        alive = false;
+      };
+    }
     setState((prev) => ({ ...prev, loading: true }));
     fetchCached(path, `${viewer}:${cacheKey}`)
       .then((res) => {
@@ -110,7 +116,7 @@ function useApi(path, mapper, fallback, cacheKey = path) {
     return () => {
       alive = false;
     };
-  }, [path, v, cacheKey, viewer]);
+  }, [path, v, cacheKey, viewer, enabled]);
 
   return { ...state, refresh: invalidate };
 }
@@ -307,8 +313,10 @@ export const useUsers = () => useApi("/users?limit=100", mapUsers, demo.users);
 export const useSales = () => useApi("/sales?limit=100", mapSales, []);
 export const useNotifications = () =>
   useApi("/notifications", mapNotifications, demo.notifications);
-export const useSalaries = () => useApi("/salaries", (res) => res?.data ?? [], []);
-export const useMySalary = () => useApi("/salaries/my", (res) => res?.data ?? null, null);
+export const useSalaries = (enabled = true) =>
+  useApi("/salaries", (res) => res?.data ?? [], [], "/salaries", enabled);
+export const useMySalary = (enabled = true) =>
+  useApi("/salaries/my", (res) => res?.data ?? null, null, "/salaries/my", enabled);
 export const useQuotations = () => useApi("/quotations", (res) => res?.data ?? [], []);
 const emptySalespersonDashboard = {
   period: "weekly",
