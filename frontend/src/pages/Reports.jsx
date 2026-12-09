@@ -14,6 +14,7 @@ import {
   YAxis
 } from "recharts";
 import { Download } from "lucide-react";
+import { jsPDF } from "jspdf";
 import { AppShell } from "../components/crm/AppShell";
 import { Panel, StatCard } from "../components/crm/ui-bits";
 import { useDashboard } from "../lib/crm-store";
@@ -33,23 +34,58 @@ const tooltipStyle = {
 export default function Reports() {
   const { kpis, repPerformance, revenueTrend, sourceSplit, stageFunnel } = useDashboard();
   const downloadReport = () => {
-    const rows = [
-      ["Metric", "Name", "Value", "Detail"],
-      ...kpis.map((item) => ["Summary", item.label, item.value, item.delta]),
-      ...repPerformance.map((item) => ["Collected revenue by rep", item.rep, item.collected, "₹ lakh"]),
-      ...revenueTrend.map((item) => ["Monthly revenue", item.month, item.won, "₹ lakh collected"]),
-      ...sourceSplit.map((item) => ["Lead source mix", item.source, item.value, "leads"]),
-      ...stageFunnel.map((item) => ["Conversion by stage", item.stage, item.count, "leads"])
-    ];
-    const csv = rows
-      .map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(","))
-      .join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "qiro-crm-report.csv";
-    link.click();
-    URL.revokeObjectURL(url);
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const margin = 44;
+    const contentWidth = doc.internal.pageSize.getWidth() - margin * 2;
+    const pageBottom = doc.internal.pageSize.getHeight() - margin;
+    let y = margin;
+    const ensureSpace = (height) => {
+      if (y + height > pageBottom) {
+        doc.addPage();
+        y = margin;
+      }
+    };
+    const section = (title, items) => {
+      ensureSpace(34);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text(title, margin, y);
+      y += 20;
+      items.forEach((item) => {
+        const text = String(item).replace(/₹/g, "INR ");
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        const lines = doc.splitTextToSize(text, contentWidth);
+        const height = lines.length * 13 + 5;
+        ensureSpace(height);
+        doc.text(lines, margin, y);
+        y += height;
+      });
+      y += 10;
+    };
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("Qiro CRM Report", margin, y);
+    y += 22;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text(`Generated ${new Date().toLocaleDateString("en-IN")}`, margin, y);
+    y += 25;
+
+    section("Summary", kpis.map((item) => `${item.label}: ${item.value} (${item.delta})`));
+    section(
+      "Collected revenue by rep (INR lakh)",
+      repPerformance.map((item) => `${item.rep}: ${item.collected}`)
+    );
+    section(
+      "Monthly collected revenue (INR lakh)",
+      revenueTrend.map((item) => `${item.month}: ${item.won}`)
+    );
+    section("Lead source mix", sourceSplit.map((item) => `${item.source}: ${item.value} leads`));
+    section("Conversion by stage", stageFunnel.map((item) => `${item.stage}: ${item.count} leads`));
+
+    doc.save(`qiro-crm-report-${new Date().toISOString().slice(0, 10)}.pdf`);
   };
   return <AppShell
     title="Reports"
@@ -60,7 +96,7 @@ export default function Reports() {
             onClick={downloadReport}
             className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
           >
-            <Download className="size-4" /> Download Report
+            <Download className="size-4" /> Download PDF
           </button>
         </>}
   >

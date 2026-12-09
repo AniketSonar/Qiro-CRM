@@ -8,6 +8,7 @@ import {
   Eye,
   Download,
   Share2,
+  Send,
   CheckCircle2,
   Building,
   Calendar,
@@ -1052,6 +1053,29 @@ export default function Quotations() {
     }
   };
 
+  const handleSendEmail = async (q) => {
+    const recipient = q.customer_email || q.client_details?.email;
+    if (!recipient) {
+      setFeedback({ type: "error", message: "Add an email address to this lead before sending the quotation." });
+      return;
+    }
+
+    setSendingId(q.id);
+    setFeedback(null);
+    try {
+      const doc = buildDynamicQuotationPdf(q);
+      await crud.quotations.sendEmail(q.id, {
+        pdf_base64: doc.output("datauristring"),
+        recipient_email: recipient
+      });
+      setFeedback({ type: "success", message: `Quotation #${q.quotation_number} emailed to ${recipient}.` });
+    } catch (err) {
+      setFeedback({ type: "error", message: err.message || "Failed to send quotation email" });
+    } finally {
+      setSendingId(null);
+    }
+  };
+
   // Mark a quotation as accepted. Accepted quotations move to the Invoices
   // tab, where the invoice is created (and the quotation is then deleted).
   const handleAccept = async (q) => {
@@ -1231,6 +1255,14 @@ export default function Quotations() {
                       className="p-1.5 rounded-lg border border-border bg-card text-foreground hover:bg-muted transition-colors disabled:opacity-50"
                     >
                       <Share2 className="size-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleSendEmail(q)}
+                      disabled={sendingId === q.id}
+                      title="Email quotation to lead"
+                      className="p-1.5 rounded-lg border border-border bg-card text-foreground hover:bg-muted transition-colors disabled:opacity-50"
+                    >
+                      <Send className="size-3.5" />
                     </button>
                     <button
                       onClick={() => handleAccept(q)}

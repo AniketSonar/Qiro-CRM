@@ -280,7 +280,14 @@ const createQuotation = async (req, res) => {
                 [result.rows[0].id]
             );
             await pool.query(
-                `UPDATE leads SET engagement_status = 'QUOTED', updated_at = NOW() WHERE id = $1`,
+                `UPDATE leads
+                 SET engagement_status = 'QUOTED',
+                     status = CASE
+                         WHEN UPPER(status) IN ('NEW', 'CONTACTED', 'QUALIFIED') THEN 'PROPOSAL'
+                         ELSE status
+                     END,
+                     updated_at = NOW()
+                 WHERE id = $1`,
                 [lead_id]
             );
         }
@@ -422,7 +429,14 @@ const updateQuotation = async (req, res) => {
                 [id]
             );
             await pool.query(
-                `UPDATE leads SET engagement_status = 'QUOTED', updated_at = NOW() WHERE id = $1`,
+                `UPDATE leads
+                 SET engagement_status = 'QUOTED',
+                     status = CASE
+                         WHEN UPPER(status) IN ('NEW', 'CONTACTED', 'QUALIFIED') THEN 'PROPOSAL'
+                         ELSE status
+                     END,
+                     updated_at = NOW()
+                 WHERE id = $1`,
                 [existing.lead_id]
             );
         }
@@ -512,6 +526,9 @@ const sendQuotationEmail = async (req, res) => {
         if (!targetEmail) {
             return res.status(400).json({ success: false, message: "No recipient email found for this quotation" });
         }
+        if (!process.env.SMTP_HOST || !process.env.SMTP_USER) {
+            return res.status(503).json({ success: false, message: "Quotation email delivery is not configured" });
+        }
 
         const emailSubject = `${q.subject || q.quotation_type || "Quotation"} – ${q.quotation_number}`;
         const fileName = `${q.quotation_number || "Quotation"}.pdf`;
@@ -557,7 +574,14 @@ const sendQuotationEmail = async (req, res) => {
             [id]
         );
         await pool.query(
-            `UPDATE leads SET engagement_status = 'QUOTED', updated_at = NOW() WHERE id = $1`,
+            `UPDATE leads
+             SET engagement_status = 'QUOTED',
+                 status = CASE
+                     WHEN UPPER(status) IN ('NEW', 'CONTACTED', 'QUALIFIED') THEN 'PROPOSAL'
+                     ELSE status
+                 END,
+                 updated_at = NOW()
+             WHERE id = $1`,
             [q.lead_id]
         );
 

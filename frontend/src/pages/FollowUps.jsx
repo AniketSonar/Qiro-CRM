@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Building2, Phone, Mail, CalendarCheck2, Globe, MessageCircle, Plus, User2 } from "lucide-react";
+import { Phone, Mail, CalendarCheck2, MessageCircle, Plus } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
 import { Chip, StatCard, statusTone } from "../components/crm/ui-bits";
 import {
@@ -145,56 +145,25 @@ function CompleteForm({ open, row, outcomes, onClose }) {
   );
 }
 
-function InlineFollowUpInfo({ row, lead, history }) {
-  const raw = lead ?? row.raw ?? {};
-  const fields = [
-    { label: "Email", value: raw.email || "—", icon: Mail },
-    { label: "Phone", value: raw.phone || "—", icon: Phone },
-    { label: "Company", value: raw.company || "—", icon: Building2 },
-    { label: "Source", value: raw.source || "Direct", icon: Globe },
-    { label: "Assigned to", value: row.owner, icon: User2 },
-    { label: "Status", value: row.status, icon: CalendarCheck2 }
-  ];
-
+function PastFollowUps({ row }) {
+  const history = row.history.filter((item) => item.id !== row.id);
   return (
     <div className="border-t border-border bg-muted/30 px-5 py-4 sm:px-6">
-      <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-        {fields.map((field) => (
-          <div key={field.label}>
-            <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-              {field.label}
-            </dt>
-            <dd className="mt-1 flex items-center gap-2 text-sm font-semibold">
-              <field.icon className="size-3.5 shrink-0 text-muted-foreground" /> {field.value}
-            </dd>
-          </div>
+      <h3 className="mb-3 text-sm font-bold">Past follow-ups</h3>
+      <ol className="space-y-3">
+        {history.map((item) => (
+          <li key={item.id} className="rounded-xl border border-border bg-card px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{item.channel}</span>
+              <span className="text-sm text-muted-foreground">{item.due}</span>
+              <Chip tone={statusTone(item.status)} dot>{item.status}</Chip>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {item.note}{item.outcome !== "—" ? ` · Outcome: ${item.outcome}` : ""}
+            </p>
+          </li>
         ))}
-      </dl>
-      <div className="mt-4 grid gap-2 border-t border-border pt-3 text-sm sm:grid-cols-2">
-        <p className="sm:col-span-2"><span className="font-semibold">First call discussion:</span> {row.firstCallNotes || raw.first_call_notes || "—"}</p>
-        <p><span className="font-semibold">Outcome:</span> {row.outcome}</p>
-        <p><span className="font-semibold">Due:</span> {row.due}</p>
-        <p><span className="font-semibold">Notes:</span> {row.note}</p>
-      </div>
-      {history.length > 1 ? (
-        <div className="mt-4 border-t border-border pt-4">
-          <h3 className="mb-3 text-sm font-bold">Past follow-ups</h3>
-          <ol className="space-y-3">
-            {history.filter((item) => item.id !== row.id).map((item) => (
-              <li key={item.id} className="rounded-xl border border-border bg-card px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{item.channel}</span>
-                  <span className="text-sm text-muted-foreground">{item.due}</span>
-                  <Chip tone={statusTone(item.status)} dot>{item.status}</Chip>
-                </div>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {item.note}{item.outcome !== "—" ? ` · Outcome: ${item.outcome}` : ""}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : null}
+      </ol>
     </div>
   );
 }
@@ -253,8 +222,6 @@ export default function FollowUps() {
   const assignable = (lookups.users ?? []).filter((u) =>
     ["SALES_PERSON", "SALES_MANAGER", "ADMIN"].includes(String(u.role).toUpperCase())
   );
-  const leadForFollowUp = (followUp) =>
-    lookups.leadRows.find((lead) => String(lead.id) === String(followUp.leadId ?? followUp.raw?.lead_id));
   const bulkAssign = async (userId) => {
     for (const id of sel.selected) await crud.followUps.update(id, { assigned_to: userId });
   };
@@ -328,9 +295,9 @@ export default function FollowUps() {
                 <tr
                   key={f.id}
                   tabIndex={0}
-                  onClick={() => setExpandedFollowUp((current) => (current === f.id ? null : f.id))}
+                  onClick={() => f.history.length > 1 && setExpandedFollowUp((current) => (current === f.id ? null : f.id))}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
+                    if ((event.key === "Enter" || event.key === " ") && f.history.length > 1) {
                       event.preventDefault();
                       setExpandedFollowUp((current) => (current === f.id ? null : f.id));
                     }
@@ -347,18 +314,20 @@ export default function FollowUps() {
                       <span className="grid size-7 place-items-center rounded-lg bg-accent text-accent-foreground">
                         <Icon className="size-3.5" />
                       </span>
-                      <button
-                        type="button"
-                        className="font-medium hover:text-primary hover:underline"
-                        aria-expanded={expandedFollowUp === f.id}
-                        aria-label={`View ${f.lead}'s follow-up history`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setExpandedFollowUp((current) => (current === f.id ? null : f.id));
-                        }}
-                      >
-                        {f.channel}
-                      </button>
+                      {f.history.length > 1 ? (
+                        <button
+                          type="button"
+                          className="font-medium hover:text-primary hover:underline"
+                          aria-expanded={expandedFollowUp === f.id}
+                          aria-label={`View ${f.lead}'s past follow-ups`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setExpandedFollowUp((current) => (current === f.id ? null : f.id));
+                          }}
+                        >
+                          {f.channel}
+                        </button>
+                      ) : <span>{f.channel}</span>}
                       {f.history.length > 1 ? (
                         <span className="text-xs text-muted-foreground">{f.history.length} records</span>
                       ) : null}
@@ -386,14 +355,10 @@ export default function FollowUps() {
                     </div>
                   </Td>
                 </tr>
-                {expandedFollowUp === f.id ? (
+                {expandedFollowUp === f.id && f.history.length > 1 ? (
                   <tr key={`${f.id}-follow-up-info`}>
                     <td colSpan={7} className="p-0">
-                      <InlineFollowUpInfo
-                        row={f}
-                        lead={leadForFollowUp(f)}
-                        history={f.history}
-                      />
+                      <PastFollowUps row={f} />
                     </td>
                   </tr>
                 ) : null}

@@ -16,7 +16,8 @@ import {
   FileCheck,
   FileText,
   Trash2,
-  Pencil
+  Pencil,
+  Send
 } from "lucide-react";
 import { AppShell, GhostButton } from "../components/crm/AppShell";
 import {
@@ -424,10 +425,11 @@ function TouchCard({ row, onComplete, onCancel, onEdit }) {
 }
 
 
-function QuotationRecordCard({ quotation, onShare, onConvert, onDelete }) {
+function QuotationRecordCard({ quotation, onShare, onSendEmail, onConvert, onDelete }) {
   const [busy, setBusy] = useState(false);
   const [converting, setConverting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
 
   const download = () => {
@@ -444,6 +446,18 @@ function QuotationRecordCard({ quotation, onShare, onConvert, onDelete }) {
       setError(err.message || "Failed to share quotation");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const send = async () => {
+    setSending(true);
+    setError(null);
+    try {
+      await onSendEmail(quotation);
+    } catch (err) {
+      setError(err.message || "Failed to send quotation email");
+    } finally {
+      setSending(false);
     }
   };
 
@@ -494,6 +508,9 @@ function QuotationRecordCard({ quotation, onShare, onConvert, onDelete }) {
         <GhostButton onClick={download}><FileDown className="size-4" /> Download PDF</GhostButton>
         <GhostButton onClick={share} disabled={busy}>
           <Share2 className="size-4" /> {busy ? "Sharing…" : "Share"}
+        </GhostButton>
+        <GhostButton onClick={send} disabled={sending}>
+          <Send className="size-4" /> {sending ? "Sending…" : "Send by email"}
         </GhostButton>
         <GhostButton
           onClick={convert}
@@ -722,6 +739,17 @@ export default function LeadDetail() {
               quotation={quotation}
               onShare={async (row) => {
                 await shareQuotationPdf(row);
+              }}
+              onSendEmail={async (row) => {
+                const recipient = row.customer_email || row.client_details?.email;
+                if (!recipient) {
+                  throw new Error("Add an email address to this lead before sending the quotation.");
+                }
+                const doc = buildDynamicQuotationPdf(row);
+                await crud.quotations.sendEmail(row.id, {
+                  pdf_base64: doc.output("datauristring"),
+                  recipient_email: recipient
+                });
               }}
               onConvert={async (row) => {
                 if (row.status === "ACCEPTED") return;
