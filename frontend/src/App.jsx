@@ -19,6 +19,7 @@ import Profile from "./pages/Profile";
 import Agenda from "./pages/Agenda";
 import Compensation from "./pages/Compensation";
 import Quotations from "./pages/Quotations";
+import Proforma from "./pages/Proforma";
 import Login from "./pages/Login";
 import { AuthProvider, RequireAuth, RequireAdmin } from "./lib/auth";
 
@@ -29,6 +30,7 @@ const TITLES = {
   "/follow-ups": "Follow-ups — Qiro CRM",
   "/deals": "Deals — Qiro CRM",
   "/quotations": "Quotations & Proposals — Qiro CRM",
+  "/proforma": "Proforma — Qiro CRM",
   "/customers": "Customers — Qiro CRM",
   "/contacts": "Contacts — Qiro CRM",
   "/activities": "Activity log — Qiro CRM",
@@ -64,6 +66,7 @@ export default function App() {
         <Route path="/follow-ups" element={<RequireAuth><FollowUps /></RequireAuth>} />
         <Route path="/deals" element={<RequireAuth><Deals /></RequireAuth>} />
         <Route path="/quotations" element={<RequireAuth><Quotations /></RequireAuth>} />
+        <Route path="/proforma" element={<RequireAuth><Proforma /></RequireAuth>} />
         <Route path="/customers" element={<RequireAuth><Customers /></RequireAuth>} />
         <Route path="/contacts" element={<RequireAuth><Contacts /></RequireAuth>} />
         <Route path="/activities" element={<RequireAuth><Activities /></RequireAuth>} />

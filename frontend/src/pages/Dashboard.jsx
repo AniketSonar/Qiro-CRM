@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAuth } from "../lib/auth";
 import {
   Area,
@@ -22,7 +22,7 @@ import { ArrowRight, Phone, Mail, CalendarCheck2, StickyNote, GitBranch, Message
 import { AppShell } from "../components/crm/AppShell";
 import { Chip, Panel, StatCard, stageTone, statusTone, Avatar, initialsOf } from "../components/crm/ui-bits";
 import { currency } from "../lib/crm-data";
-import { useAgenda, useActivities, useDashboard, useSalespersonDashboard } from "../lib/crm-store";
+import { useAgenda, useActivities, useDashboard, useSalespersonDashboard, useUsers } from "../lib/crm-store";
 const activityIcon = {
   Call: Phone,
   Email: Mail,
@@ -331,6 +331,142 @@ function SalespersonDashboard({
   );
 }
 
+function AdminDashboard({ leads, invoiceRevenue, repRevenueShares, revenueLive }) {
+  const { data: users, loading: usersLoading } = useUsers();
+  const salespeople = users.filter((u) =>
+    String(u.role ?? "").toUpperCase().replace(/\s+/g, "_") === "SALES_PERSON"
+  );
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const tomorrowStart = new Date(todayStart);
+  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+  const todayLeads = leads.filter((lead) => {
+    const createdAt = new Date(lead.raw.created_at);
+    return !Number.isNaN(createdAt.getTime()) &&
+      createdAt >= todayStart &&
+      createdAt < tomorrowStart;
+  }).length;
+  const activeLeads = leads.filter((lead) => lead.stage !== "Deal done" && lead.stage !== "Lost").length;
+  const completedLeadBreakdown = useMemo(() => {
+    const reps = new Map(
+      salespeople.map((person) => [person.name.trim().toLowerCase(), { rep: person.name, count: 0 }])
+    );
+    leads.forEach((lead) => {
+      if (lead.stage !== "Deal done" || !lead.owner || lead.owner === "Unassigned") return;
+      const key = lead.owner.trim().toLowerCase();
+      if (reps.has(key)) reps.get(key).count += 1;
+    });
+    return [...reps.values()].filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
+  }, [leads, salespeople]);
+  const revenueTotal = repRevenueShares.reduce((sum, row) => sum + row.collected, 0);
+  const pieColors = [
+    "var(--color-chart-1)",
+    "var(--color-chart-2)",
+    "var(--color-chart-3)",
+    "var(--color-chart-4)",
+    "var(--color-chart-5)"
+  ];
+  const stats = [
+    { label: "Total Salespersons", value: usersLoading ? "…" : String(salespeople.length), hint: "sales team members" },
+    { label: "Today's Leads", value: String(todayLeads), hint: "created today" },
+    { label: "Active Leads", value: String(activeLeads), hint: "open pipeline" },
+    { label: "Invoice Revenue", value: currency(invoiceRevenue), hint: "collected payments" }
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map((stat) => <StatCard key={stat.label} {...stat} />)}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="Completed leads by salesperson" description="Share of converted leads by owner">
+          {completedLeadBreakdown.length > 0 ? (
+            <div className="h-[300px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={completedLeadBreakdown}
+                    dataKey="count"
+                    nameKey="rep"
+                    innerRadius={62}
+                    outerRadius={100}
+                    paddingAngle={3}
+                    stroke="var(--color-card)"
+                    strokeWidth={3}
+                  >
+                    {completedLeadBreakdown.map((row, index) => (
+                      <Cell key={row.rep} fill={pieColors[index % pieColors.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value) => [`${value} leads`, "Completed"]}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[300px] place-items-center text-sm text-muted-foreground">
+              No completed leads assigned to salespeople yet.
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Invoice revenue by salesperson" description="Share of collected invoice revenue">
+          {revenueTotal > 0 ? (
+            <div className="h-[300px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={repRevenueShares} margin={{ top: 12, right: 12, bottom: 30, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="rep"
+                    tickLine={false}
+                    axisLine={false}
+                    interval={0}
+                    angle={-20}
+                    textAnchor="end"
+                    height={48}
+                    tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tickFormatter={(value) => `${value}%`}
+                    tickLine={false}
+                    axisLine={false}
+                    width={42}
+                    tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <Tooltip
+                    formatter={(value) => [`${Number(value).toFixed(1)}%`, "Revenue share"]}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Bar dataKey="percent" name="Revenue share" radius={[8, 8, 0, 0]} fill="var(--color-chart-3)" barSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[300px] place-items-center text-sm text-muted-foreground">
+              {revenueLive ? "No collected invoice revenue yet." : "Invoice revenue data is unavailable."}
+            </div>
+          )}
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const {
@@ -341,11 +477,14 @@ export default function Dashboard() {
     sourceSplit,
     sourceLive,
     revenueLive,
-    stageFunnel
+    stageFunnel,
+    invoiceRevenue,
+    repRevenueShares
   } = useDashboard();
   const { data: activities } = useActivities();
   const { agenda } = useAgenda();
   const isSalesPerson = String(user?.role ?? "").toUpperCase() === "SALES_PERSON";
+  const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
 
   const maxSource = Math.max(0, ...sourceSplit.map((s) => s.value));
   const topStageCount = stageFunnel[0]?.count ?? 1;
@@ -370,6 +509,13 @@ export default function Dashboard() {
           sourceSplit={sourceSplit}
           revenueLive={revenueLive}
           sourceLive={sourceLive}
+        />
+      ) : isAdmin ? (
+        <AdminDashboard
+          leads={leads}
+          invoiceRevenue={invoiceRevenue}
+          repRevenueShares={repRevenueShares}
+          revenueLive={revenueLive}
         />
       ) : <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
