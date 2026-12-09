@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Target, Trash2 } from "lucide-react";
+import { CheckCircle2, Plus, Target, Trash2 } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
 import { Avatar, Chip, initialsOf, statusTone } from "../components/crm/ui-bits";
 import {
@@ -14,7 +14,7 @@ import {
   Select,
   formValues
 } from "../components/crm/form";
-import { crud, useLookups, useUsers } from "../lib/crm-store";
+import { crud, useLookups, useStaffRequests, useUsers } from "../lib/crm-store";
 
 function UserForm({ open, mode, user, roles, onClose }) {
   const raw = user?.raw ?? {};
@@ -44,8 +44,13 @@ function UserForm({ open, mode, user, roles, onClose }) {
         <Field label="Name" required className="sm:col-span-2">
           <Input name="name" defaultValue={raw.name ?? ""} required autoFocus />
         </Field>
-        <Field label="Email" required className="sm:col-span-2">
-          <Input type="email" name="email" defaultValue={raw.email ?? ""} required />
+        <Field label="Email" required={mode !== "edit"} className="sm:col-span-2">
+          <Input
+            type="email"
+            name="email"
+            defaultValue={raw.email ?? ""}
+            required={mode !== "edit"}
+          />
         </Field>
         {mode === "edit" ? null : (
           <Field label="Temporary password" required className="sm:col-span-2">
@@ -78,21 +83,72 @@ function UserForm({ open, mode, user, roles, onClose }) {
   );
 }
 
+function StaffApprovalModal({ request, onClose, onApproved }) {
+  const submit = async (fd) => {
+    const body = formValues(fd);
+    await crud.users.approveStaffRequest(request.id, body);
+    onApproved(request.full_name);
+  };
+
+  return (
+    <FormModal
+      key={request?.id ?? "staff-approval"}
+      open={Boolean(request)}
+      title={`Approve ${request?.full_name ?? "staff request"}`}
+      description="Set the username and password. The new salesperson account will be activated after approval."
+      submitLabel="Approve and activate"
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
+        <p><span className="font-semibold">Phone:</span> {request?.phone}</p>
+        <p className="mt-1"><span className="font-semibold">Role:</span> Sales Person</p>
+      </div>
+      <Field label="Username" required hint="3–32 letters, numbers, dots, underscores or hyphens.">
+        <Input
+          name="username"
+          required
+          minLength={3}
+          maxLength={32}
+          pattern="[A-Za-z0-9._-]{3,32}"
+          autoComplete="username"
+          autoFocus
+        />
+      </Field>
+      <Field label="Password" required hint="Use at least 8 characters. The password is securely hashed before it is stored.">
+        <Input
+          type="password"
+          name="password"
+          required
+          minLength={8}
+          maxLength={72}
+          autoComplete="new-password"
+        />
+      </Field>
+    </FormModal>
+  );
+}
+
 export default function Users() {
   const { data: users, loading } = useUsers();
+  const { data: staffRequests, loading: requestsLoading } = useStaffRequests();
   const { roles } = useLookups();
   const [form, setForm] = useState(null);
+  const [approvalRequest, setApprovalRequest] = useState(null);
   const [remove, setRemove] = useState(null);
   const [removeCustomerAccounts, setRemoveCustomerAccounts] = useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
+  const [activeTab, setActiveTab] = useState("staff");
   const allowedRoles = roles.filter((role) => ["ADMIN", "SALES_PERSON"].includes(String(role.name).toUpperCase()));
   const customerUsers = users.filter((u) => String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER");
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return users;
-    return users.filter((u) => [u.name, u.email, u.role].join(" ").toLowerCase().includes(q));
+    return users.filter((u) =>
+      [u.name, u.username, u.email, u.phone, u.role].join(" ").toLowerCase().includes(q)
+    );
   }, [users, query]);
 
   return (
@@ -127,78 +183,147 @@ export default function Users() {
       }
     >
       {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-sm font-semibold text-emerald-600">{notice}</p>}
-      <SearchField value={query} onChange={setQuery} placeholder="Search teammates…" className="max-w-sm" />
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Staff management sections">
+        {[
+          ["staff", "Staff accounts"],
+          ["requests", `Pending requests${staffRequests.length ? ` (${staffRequests.length})` : ""}`]
+        ].map(([tab, label]) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
+            onClick={() => setActiveTab(tab)}
+            className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+              activeTab === tab
+                ? "bg-primary text-primary-foreground"
+                : "border border-border bg-card text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      <TableShell>
-        <thead>
-          <tr>
-            <Th>Teammate</Th>
-            <Th>Email</Th>
-            <Th>Role</Th>
-            <Th>Status</Th>
-            <Th>Last active</Th>
-            <Th />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <EmptyRow colSpan={6} message={loading ? "Loading users…" : "No teammates found"} />
-          ) : (
-            rows.map((u) => {
-              const active = String(u.raw?.status ?? "ACTIVE").toUpperCase() === "ACTIVE";
-              const isCustomerAccount = String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER";
-              return (
-                <tr key={u.id} className="transition-colors hover:bg-muted/50">
+      {activeTab === "requests" ? (
+        <TableShell>
+          <thead>
+            <tr>
+              <Th>Applicant</Th>
+              <Th>Phone</Th>
+              <Th>Role</Th>
+              <Th>Requested</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {staffRequests.length === 0 ? (
+              <EmptyRow colSpan={5} message={requestsLoading ? "Loading requests…" : "No pending staff requests"} />
+            ) : (
+              staffRequests.map((request) => (
+                <tr key={request.id} className="transition-colors hover:bg-muted/50">
                   <Td>
                     <div className="flex items-center gap-3">
-                      <Avatar initials={initialsOf(u.name)} />
-                      <span className="font-semibold">{u.name}</span>
+                      <Avatar initials={initialsOf(request.full_name)} />
+                      <span className="font-semibold">{request.full_name}</span>
                     </div>
                   </Td>
-                  <Td className="text-muted-foreground">{u.email}</Td>
-                  <Td>
-                    {String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER" ? (
-                      <Chip tone="warning">Customer login</Chip>
-                    ) : (
-                      <Select
-                        className="h-8 w-[150px] text-xs font-semibold"
-                        value={String(u.raw?.role ?? "").toUpperCase()}
-                        onChange={(e) => crud.users.setRole(u.id, e.target.value)}
-                      >
-                        {allowedRoles.map((role) => (
-                          <option key={role.id} value={role.name}>
-                            {role.name.replace(/_/g, " ")}
-                          </option>
-                        ))}
-                      </Select>
-                    )}
+                  <Td className="text-muted-foreground">{request.phone}</Td>
+                  <Td><Chip tone="info">Sales Person</Chip></Td>
+                  <Td className="text-sm text-muted-foreground">
+                    {new Date(request.created_at).toLocaleDateString("en-IN")}
                   </Td>
-                  <Td>
-                    <Chip tone={statusTone(u.status)} dot>
-                      {u.status}
-                    </Chip>
-                  </Td>
-                  <Td className="text-sm text-muted-foreground">{u.lastSeen}</Td>
                   <Td className="text-right">
-                    <RowMenu
-                      items={[
-                        ...(!isCustomerAccount ? [
-                          { label: "Edit staff", onSelect: () => setForm({ mode: "edit", user: u }) },
-                          {
-                            label: active ? "Deactivate" : "Activate",
-                            onSelect: () => crud.users.setStatus(u.id, active ? "INACTIVE" : "ACTIVE")
-                          }
-                        ] : []),
-                        { label: "Delete user", danger: true, onSelect: () => setRemove(u) }
-                      ]}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setApprovalRequest(request)}
+                      className="brand-surface inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-bold text-primary-foreground"
+                    >
+                      <CheckCircle2 className="size-4" /> Approve
+                    </button>
                   </Td>
                 </tr>
-              );
-            })
-          )}
-        </tbody>
-      </TableShell>
+              ))
+            )}
+          </tbody>
+        </TableShell>
+      ) : (
+        <>
+          <SearchField value={query} onChange={setQuery} placeholder="Search teammates…" className="max-w-sm" />
+          <TableShell>
+            <thead>
+              <tr>
+                <Th>Teammate</Th>
+                <Th>Login</Th>
+                <Th>Phone</Th>
+                <Th>Role</Th>
+                <Th>Status</Th>
+                <Th>Last active</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <EmptyRow colSpan={7} message={loading ? "Loading users…" : "No teammates found"} />
+              ) : (
+                rows.map((u) => {
+                  const active = String(u.raw?.status ?? "ACTIVE").toUpperCase() === "ACTIVE";
+                  const isCustomerAccount = String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER";
+                  return (
+                    <tr key={u.id} className="transition-colors hover:bg-muted/50">
+                      <Td>
+                        <div className="flex items-center gap-3">
+                          <Avatar initials={initialsOf(u.name)} />
+                          <span className="font-semibold">{u.name}</span>
+                        </div>
+                      </Td>
+                      <Td className="text-muted-foreground">{u.username || u.email || "—"}</Td>
+                      <Td className="text-muted-foreground">{u.phone || "—"}</Td>
+                      <Td>
+                        {String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER" ? (
+                          <Chip tone="warning">Customer login</Chip>
+                        ) : (
+                          <Select
+                            className="h-8 w-[150px] text-xs font-semibold"
+                            value={String(u.raw?.role ?? "").toUpperCase()}
+                            onChange={(e) => crud.users.setRole(u.id, e.target.value)}
+                          >
+                            {allowedRoles.map((role) => (
+                              <option key={role.id} value={role.name}>
+                                {role.name.replace(/_/g, " ")}
+                              </option>
+                            ))}
+                          </Select>
+                        )}
+                      </Td>
+                      <Td>
+                        <Chip tone={statusTone(u.status)} dot>
+                          {u.status}
+                        </Chip>
+                      </Td>
+                      <Td className="text-sm text-muted-foreground">{u.lastSeen}</Td>
+                      <Td className="text-right">
+                        <RowMenu
+                          items={[
+                            ...(!isCustomerAccount ? [
+                              { label: "Edit staff", onSelect: () => setForm({ mode: "edit", user: u }) },
+                              {
+                                label: active ? "Deactivate" : "Activate",
+                                onSelect: () => crud.users.setStatus(u.id, active ? "INACTIVE" : "ACTIVE")
+                              }
+                            ] : []),
+                            { label: "Delete user", danger: true, onSelect: () => setRemove(u) }
+                          ]}
+                        />
+                      </Td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </TableShell>
+        </>
+      )}
 
       <UserForm
         key={`${form?.mode ?? "closed"}-${form?.user?.id ?? "new"}`}
@@ -207,6 +332,14 @@ export default function Users() {
         user={form?.user}
         roles={allowedRoles}
         onClose={() => setForm(null)}
+      />
+      <StaffApprovalModal
+        request={approvalRequest}
+        onClose={() => setApprovalRequest(null)}
+        onApproved={(name) => {
+          setNotice(`${name} approved and activated as a salesperson.`);
+          setApprovalRequest(null);
+        }}
       />
       <ConfirmModal
         open={removeCustomerAccounts}

@@ -260,6 +260,8 @@ const mapUsers = (res) =>
     id: u.id,
     name: u.name,
     email: u.email,
+    username: u.username,
+    phone: u.phone,
     role: titleCase(u.role),
     status: titleCase(u.status),
     lastSeen: relative(u.updated_at || u.created_at),
@@ -310,6 +312,8 @@ export const useContacts = () => useApi("/contacts?limit=100", mapContacts, demo
 export const useFollowUps = () => useApi("/follow-ups?limit=100", mapFollowUps, demo.followUps);
 export const useActivities = () => useApi("/activities", mapActivities, demo.activities);
 export const useUsers = () => useApi("/users?limit=100", mapUsers, demo.users);
+export const useStaffRequests = () =>
+  useApi("/users/staff-requests", (res) => res?.data?.requests ?? [], []);
 export const useSales = () => useApi("/sales?limit=100", mapSales, []);
 export const useNotifications = () =>
   useApi("/notifications", mapNotifications, demo.notifications);
@@ -702,6 +706,7 @@ export const crud = {
   },
   users: {
     create: (body) => run(api.post("/users", body)),
+    approveStaffRequest: (id, body) => run(api.post(`/users/staff-requests/${id}/approve`, body)),
     update: (id, body) => run(api.put(`/users/${id}`, body)),
     setStatus: (id, status) => run(api.patch(`/users/${id}/status`, { status })),
     setRole: (id, role) => run(api.patch(`/users/${id}/role`, { role })),

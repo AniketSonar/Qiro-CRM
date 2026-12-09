@@ -52,6 +52,7 @@ export default function Reports() {
       : null);
   const {
     leads,
+    sales,
     loading: dashboardLoading,
     repPerformance,
     revenueTrend,
@@ -61,10 +62,24 @@ export default function Reports() {
   const { data: quotations, loading: quotationsLoading } = useQuotations();
   const { data: salaryProfiles, loading: salariesLoading } = useSalaries(isAdmin);
   const { data: mySalaryProfile, loading: mySalaryLoading } = useMySalary(!isAdmin);
-  const visibleQuotations = filterBySalesperson(quotations, effectiveSalesperson);
-  const sentQuotations = visibleQuotations.filter(
-    (quotation) => String(quotation.status ?? "").toUpperCase() === "SENT"
-  );
+  const sentQuotations = quotations.filter((quotation) => {
+    const wasSent =
+      String(quotation.status ?? "").toUpperCase() === "SENT" ||
+      quotation.email_sent === true ||
+      quotation.email_sent === "true" ||
+      Boolean(quotation.sent_at || quotation.email_sent_at);
+    if (!wasSent || !effectiveSalesperson) return wasSent;
+
+    const linkedLead = leads.find(
+      (lead) => String(lead.raw?.id) === String(quotation.lead_id)
+    );
+    const ownerIds = [
+      quotation.assigned_to,
+      quotation.created_by,
+      linkedLead?.raw?.assigned_to
+    ].filter((id) => id !== undefined && id !== null && id !== "");
+    return ownerIds.some((id) => String(id) === String(effectiveSalesperson.id));
+  });
   const reportProfiles = isAdmin
     ? salaryProfiles.filter((profile) => profile.user?.role === "SALES_PERSON")
     : mySalaryProfile
@@ -82,10 +97,25 @@ export default function Reports() {
     (total, profile) => total + (Number(profile.target?.targetAmount) || 0),
     0
   );
-  const achievedTarget = scopedProfiles.reduce(
-    (total, profile) => total + (Number(profile.target?.achievedSales) || 0),
-    0
-  );
+  const achievedTarget = scopedProfiles.reduce((total, profile) => {
+    const targetMonth = Number(profile.target?.month);
+    const targetYear = Number(profile.target?.year);
+    const profileSales = filterBySalesperson(sales, {
+      id: profile.user?.id,
+      name: profile.user?.name
+    });
+    const paidInTargetPeriod = profileSales
+      .filter((sale) => {
+        const saleDate = new Date(sale.raw?.sale_date || sale.raw?.created_at);
+        return (
+          !Number.isNaN(saleDate.getTime()) &&
+          saleDate.getMonth() + 1 === targetMonth &&
+          saleDate.getFullYear() === targetYear
+        );
+      })
+      .reduce((sum, sale) => sum + (Number(sale.amountPaid) || 0), 0);
+    return total + paidInTargetPeriod;
+  }, 0);
   const targetCompletion = targetAmount > 0 ? (achievedTarget / targetAmount) * 100 : 0;
   const incentiveRates = scopedProfiles
     .map((profile) => Number(profile.target?.incentivePercent))
@@ -95,6 +125,8 @@ export default function Reports() {
     : incentiveRates.length
       ? incentiveRates.reduce((total, rate) => total + rate, 0) / incentiveRates.length
       : undefined;
+  const allSalespeopleAtFivePercent =
+    incentiveRates.length > 0 && incentiveRates.every((rate) => rate === 5);
   const profileLoading = isAdmin ? salariesLoading : mySalaryLoading;
   const percentLabel = (value) =>
     `${Number(value.toFixed(1)).toString()}%`;
@@ -119,7 +151,7 @@ export default function Reports() {
       hint: profileLoading
         ? "Loading monthly target"
         : targetAmount > 0
-          ? "Monthly sales against target"
+          ? "Payments received in the target month"
           : "No target configured"
     },
     {
@@ -127,7 +159,9 @@ export default function Reports() {
       value: profileLoading || incentiveRate === undefined ? "—" : percentLabel(incentiveRate),
       hint: effectiveSalesperson
         ? "Configured for this salesperson"
-        : "Average rate across salespeople"
+        : allSalespeopleAtFivePercent
+          ? "5% configured for all salespeople"
+          : "Average rate across salespeople"
     }
   ];
   const downloadReport = () => {

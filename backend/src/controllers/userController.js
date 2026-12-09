@@ -2,6 +2,154 @@ const bcrypt = require("bcrypt");
 const pool = require("../config/db");
 const MANAGED_ROLES = ["ADMIN", "SALES_PERSON"];
 
+const getStaffRegistrationRequests = async (_req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT id, full_name, phone, role, status, created_at
+             FROM staff_registration_requests
+             WHERE status = 'PENDING'
+             ORDER BY created_at ASC`
+        );
+
+        return res.status(200).json({
+            success: true,
+            data: { requests: result.rows }
+        });
+    } catch (error) {
+        console.error("Get staff registration requests error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load pending staff requests"
+        });
+    }
+};
+
+const approveStaffRegistrationRequest = async (req, res) => {
+    const requestId = Number(req.params.id);
+    const username = typeof req.body?.username === "string"
+        ? req.body.username.trim().toLowerCase()
+        : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+    if (!Number.isInteger(requestId) || requestId < 1) {
+        return res.status(400).json({ success: false, message: "Invalid request ID" });
+    }
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+        return res.status(400).json({
+            success: false,
+            message: "Username must be 3–32 characters using letters, numbers, dots, underscores or hyphens"
+        });
+    }
+    if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
+        return res.status(400).json({
+            success: false,
+            message: "Password must be at least 8 characters and no more than 72 bytes"
+        });
+    }
+
+    let client;
+    let transactionStarted = false;
+    try {
+        const passwordHash = await bcrypt.hash(password, 10);
+        client = await pool.connect();
+        await client.query("BEGIN");
+        transactionStarted = true;
+
+        const requestResult = await client.query(
+            `SELECT id, full_name, phone, status
+             FROM staff_registration_requests
+             WHERE id = $1
+             FOR UPDATE`,
+            [requestId]
+        );
+        if (requestResult.rows.length === 0) {
+            await client.query("ROLLBACK");
+            transactionStarted = false;
+            return res.status(404).json({
+                success: false,
+                message: "Staff registration request not found"
+            });
+        }
+
+        const request = requestResult.rows[0];
+        if (request.status !== "PENDING") {
+            await client.query("ROLLBACK");
+            transactionStarted = false;
+            return res.status(409).json({
+                success: false,
+                message: "This staff request has already been reviewed"
+            });
+        }
+
+        const existingUser = await client.query(
+            `SELECT id FROM users
+             WHERE LOWER(COALESCE(username, '')) = $1
+                OR LOWER(COALESCE(email, '')) = $1
+             LIMIT 1`,
+            [username]
+        );
+        if (existingUser.rows.length > 0) {
+            await client.query("ROLLBACK");
+            transactionStarted = false;
+            return res.status(409).json({
+                success: false,
+                message: "That username is already in use"
+            });
+        }
+
+        const roleResult = await client.query(
+            "SELECT id FROM roles WHERE name = 'SALES_PERSON' LIMIT 1"
+        );
+        if (roleResult.rows.length === 0) {
+            throw new Error("Sales Person role is not configured");
+        }
+
+        const userResult = await client.query(
+            `INSERT INTO users
+                (name, email, username, phone, password_hash, role_id, status)
+             VALUES ($1, NULL, $2, $3, $4, $5, 'ACTIVE')
+             RETURNING id, name, username, phone, status`,
+            [request.full_name, username, request.phone, passwordHash, roleResult.rows[0].id]
+        );
+
+        await client.query(
+            `UPDATE staff_registration_requests
+             SET status = 'APPROVED',
+                 user_id = $1,
+                 reviewed_by = $2,
+                 reviewed_at = CURRENT_TIMESTAMP
+             WHERE id = $3`,
+            [userResult.rows[0].id, req.user.id, requestId]
+        );
+
+        await client.query("COMMIT");
+        transactionStarted = false;
+
+        return res.status(201).json({
+            success: true,
+            message: "Staff account approved and activated",
+            data: { user: userResult.rows[0] }
+        });
+    } catch (error) {
+        if (client && transactionStarted) {
+            await client.query("ROLLBACK");
+        }
+        if (error.code === "23505") {
+            return res.status(409).json({
+                success: false,
+                message: "That username is already in use"
+            });
+        }
+        console.error("Approve staff registration request error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to approve staff request"
+        });
+    } finally {
+        client?.release();
+    }
+};
+
 // GET AVAILABLE ROLES
 const getRoles = async (req, res) => {
     try {
@@ -29,7 +177,7 @@ const getRoles = async (req, res) => {
 // CREATE USER
 const createUser = async (req, res) => {
     try {
-        const { name, email, password, role, target_amount } = req.body;
+        const { name, email, password, role, target_amount, phone } = req.body;
 
         if (!name || !email || !password || !role) {
             return res.status(400).json({
@@ -79,7 +227,8 @@ const createUser = async (req, res) => {
 
         // Check duplicate email
         const existingUser = await pool.query(
-            "SELECT id FROM users WHERE email = $1",
+            `SELECT id FROM users
+             WHERE LOWER(email) = $1 OR LOWER(COALESCE(username, '')) = $1`,
             [normalizedEmail]
         );
 
@@ -98,14 +247,15 @@ const createUser = async (req, res) => {
             await client.query("BEGIN");
             const result = await client.query(
                 `INSERT INTO users
-                    (name, email, password_hash, role_id)
-                 VALUES ($1, $2, $3, $4)
-                 RETURNING id, name, email, role_id, status, created_at`,
+                    (name, email, password_hash, role_id, phone)
+                 VALUES ($1, $2, $3, $4, $5)
+                 RETURNING id, name, email, username, phone, role_id, status, created_at`,
                 [
                     name.trim(),
                     normalizedEmail,
                     passwordHash,
-                    roleResult.rows[0].id
+                    roleResult.rows[0].id,
+                    typeof phone === "string" && phone.trim() ? phone.trim() : null
                 ]
             );
             user = result.rows[0];
@@ -142,6 +292,8 @@ const createUser = async (req, res) => {
                     id: user.id,
                     name: user.name,
                     email: user.email,
+                    username: user.username,
+                    phone: user.phone,
                     role: roleResult.rows[0].name,
                     status: user.status,
                     createdAt: user.created_at
@@ -168,6 +320,8 @@ const getUsers = async (req, res) => {
                 u.id,
                 u.name,
                 u.email,
+                u.username,
+                u.phone,
                 r.name AS role,
                 u.status,
                 u.created_at,
@@ -206,6 +360,8 @@ const getUserById = async (req, res) => {
                 u.id,
                 u.name,
                 u.email,
+                u.username,
+                u.phone,
                 r.name AS role,
                 u.status,
                 u.created_at,
@@ -246,57 +402,56 @@ const getUserById = async (req, res) => {
 const updateUser = async (req, res) => {
     try {
         const { id } = req.params;
-        const { name, email } = req.body;
+        const { name, email, phone } = req.body;
 
-        if (!name || !email) {
+        if (!name) {
             return res.status(400).json({
                 success: false,
-                message: "Name and email are required"
+                message: "Name is required"
             });
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedEmail =
+            typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
 
-        // Check user exists
-        const existingUser = await pool.query(
-            "SELECT id FROM users WHERE id = $1",
-            [id]
-        );
+        if (normalizedEmail) {
+            const emailCheck = await pool.query(
+                `SELECT id FROM users
+                 WHERE (LOWER(email) = $1 OR LOWER(COALESCE(username, '')) = $1)
+                   AND id != $2`,
+                [normalizedEmail, id]
+            );
 
-        if (existingUser.rows.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
-        }
-
-        // Check if another user has this email
-        const emailCheck = await pool.query(
-            `SELECT id FROM users
-             WHERE email = $1 AND id != $2`,
-            [normalizedEmail, id]
-        );
-
-        if (emailCheck.rows.length > 0) {
-            return res.status(409).json({
-                success: false,
-                message: "Email already used by another user"
-            });
+            if (emailCheck.rows.length > 0) {
+                return res.status(409).json({
+                    success: false,
+                    message: "Email already used by another user"
+                });
+            }
         }
 
         const result = await pool.query(
             `UPDATE users
              SET name = $1,
                  email = $2,
+                 phone = $3,
                  updated_at = CURRENT_TIMESTAMP
-             WHERE id = $3
-             RETURNING id, name, email, role_id, status, updated_at`,
+             WHERE id = $4
+             RETURNING id, name, email, username, phone, role_id, status, updated_at`,
             [
                 name.trim(),
                 normalizedEmail,
+                typeof phone === "string" && phone.trim() ? phone.trim() : null,
                 id
             ]
         );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
 
         return res.status(200).json({
             success: true,
@@ -528,6 +683,8 @@ const deleteCustomerAccounts = async (req, res) => {
 
 
 module.exports = {
+    getStaffRegistrationRequests,
+    approveStaffRegistrationRequest,
     getRoles,
     createUser,
     getUsers,

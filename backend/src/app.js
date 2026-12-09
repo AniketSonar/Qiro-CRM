@@ -8,7 +8,8 @@ const {
     initSalespersonDashboardSchema,
     initQuotationSchema,
     initSalesGstSchema,
-    initTimezoneSchema
+    initTimezoneSchema,
+    initStaffRegistrationSchema
 } = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -112,6 +113,7 @@ initSalarySchema()
     .then(() => initQuotationSchema())
     .then(() => initSalesGstSchema())
     .then(() => initTimezoneSchema())
+    .then(() => initStaffRegistrationSchema())
     .then(() => {
         app.listen(PORT, () => {
             console.log(`CRM Backend running on port ${PORT}`);

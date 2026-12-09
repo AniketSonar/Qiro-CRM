@@ -31,6 +31,8 @@ const authenticate = async (req, res, next) => {
                 u.id,
                 u.name,
                 u.email,
+                u.username,
+                u.phone,
                 u.status,
                 u.token_version,
                 r.name AS role
@@ -67,6 +69,8 @@ const authenticate = async (req, res, next) => {
             id: user.id,
             name: user.name,
             email: user.email,
+            username: user.username,
+            phone: user.phone,
             role: user.role,
             status: user.status
         };

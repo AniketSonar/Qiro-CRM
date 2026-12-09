@@ -260,3 +260,36 @@ const initTimezoneSchema = async () => {
 };
 
 module.exports.initTimezoneSchema = initTimezoneSchema;
+
+const initStaffRegistrationSchema = async () => {
+    await pool.query(`
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(32);
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(32);
+        ALTER TABLE users ALTER COLUMN email DROP NOT NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique_idx
+            ON users (LOWER(username))
+            WHERE username IS NOT NULL AND username <> '';
+
+        CREATE TABLE IF NOT EXISTS staff_registration_requests (
+            id SERIAL PRIMARY KEY,
+            full_name VARCHAR(160) NOT NULL,
+            phone VARCHAR(32) NOT NULL,
+            normalized_phone VARCHAR(15) NOT NULL,
+            role VARCHAR(20) NOT NULL DEFAULT 'SALES_PERSON'
+                CHECK (role = 'SALES_PERSON'),
+            status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+                CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+            user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            reviewed_at TIMESTAMPTZ
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS staff_registration_pending_phone_idx
+            ON staff_registration_requests (normalized_phone)
+            WHERE status = 'PENDING';
+        CREATE INDEX IF NOT EXISTS staff_registration_status_created_idx
+            ON staff_registration_requests (status, created_at DESC);
+    `);
+};
+
+module.exports.initStaffRegistrationSchema = initStaffRegistrationSchema;

@@ -21,7 +21,9 @@ import Compensation from "./pages/Compensation";
 import Quotations from "./pages/Quotations";
 import Proforma from "./pages/Proforma";
 import Login from "./pages/Login";
-import { AuthProvider, RequireAuth, RequireAdmin } from "./lib/auth";
+import Landing from "./pages/Landing";
+import StaffSignup from "./pages/StaffSignup";
+import { AuthProvider, RequireAuth, RequireAdmin, useAuth } from "./lib/auth";
 
 const TITLES = {
   "/": "Qiro CRM — Sales Pipeline Dashboard",
@@ -37,13 +39,26 @@ const TITLES = {
   "/invoices": "Invoices — Qiro CRM",
   "/target": "Target — Qiro CRM",
   "/reports": "Reports — Qiro CRM",
-  "/users": "Users & roles — Qiro CRM",
+  "/users": "Staff Management — Qiro CRM",
   "/notifications": "Notifications — Qiro CRM",
   "/calendar": "Calendar — Qiro CRM",
   "/profile": "My profile — Qiro CRM",
   "/agenda": "Agenda — Qiro CRM",
-  "/login": "Sign in — Qiro CRM"
+  "/login": "Sign in — Qiro CRM",
+  "/staff-signup": "Request staff access — Qiro CRM"
 };
+
+function HomeRoute() {
+  const { user, ready } = useAuth();
+  if (!ready) {
+    return (
+      <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">
+        Loading your workspace…
+      </div>
+    );
+  }
+  return user ? <Dashboard /> : <Landing />;
+}
 
 function TitleSync() {
   const { pathname } = useLocation();
@@ -59,7 +74,8 @@ export default function App() {
       <TitleSync />
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/" element={<RequireAuth><Dashboard /></RequireAuth>} />
+        <Route path="/staff-signup" element={<StaffSignup />} />
+        <Route path="/" element={<HomeRoute />} />
         <Route path="/leads" element={<RequireAuth><Leads /></RequireAuth>} />
         <Route path="/leads/:id" element={<RequireAuth><LeadDetail /></RequireAuth>} />
         <Route path="/pipeline" element={<RequireAuth><Pipeline /></RequireAuth>} />
