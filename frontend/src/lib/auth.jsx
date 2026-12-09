@@ -35,8 +35,8 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = useCallback(async (email, password) => {
-    const res = await api.post("/auth/login", { email, password }, { auth: false });
+  const login = useCallback(async (username, password) => {
+    const res = await api.post("/auth/login", { username, password }, { auth: false });
     const token = res?.data?.token;
     const me = res?.data?.user ?? null;
     if (!token) throw new Error("Login failed — no token returned");

@@ -9,20 +9,67 @@ const register = (_req, res) =>
         message: "Public registration is disabled. Contact an administrator for an account."
     });
 
-const login = async (req, res) => {
-    try {
-        const { email, password } = req.body;
+const createStaffRequest = async (req, res) => {
+    const name = typeof req.body?.fullName === "string" ? req.body.fullName.trim() : "";
+    const phone = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
+    const normalizedPhone = phone.replace(/\D/g, "");
 
-        // 1. Validate input
-        if (!email || !password) {
-            return res.status(400).json({
+    if (name.length < 2 || name.length > 160) {
+        return res.status(400).json({
+            success: false,
+            message: "Full name must be between 2 and 160 characters"
+        });
+    }
+
+    if (!/^[0-9+\s().-]+$/.test(phone) || normalizedPhone.length < 8 || normalizedPhone.length > 15) {
+        return res.status(400).json({
+            success: false,
+            message: "Enter 8 to 15 digits, using only digits and optional +, spaces, parentheses, dots, or hyphens"
+        });
+    }
+
+    try {
+        const result = await pool.query(
+            `INSERT INTO staff_registration_requests
+                (full_name, phone, normalized_phone)
+             VALUES ($1, $2, $3)
+             RETURNING id, full_name, phone, role, status, created_at`,
+            [name, phone, normalizedPhone]
+        );
+
+        return res.status(201).json({
+            success: true,
+            message: "Your staff registration request is awaiting admin approval",
+            data: { request: result.rows[0] }
+        });
+    } catch (error) {
+        if (error.code === "23505") {
+            return res.status(409).json({
                 success: false,
-                message: "Email and password are required"
+                message: "A request with this phone number is already pending"
             });
         }
 
-        // 2. Normalize email
-        const normalizedEmail = email.trim().toLowerCase();
+        console.error("Create staff registration request error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to submit your registration request"
+        });
+    }
+};
+
+const login = async (req, res) => {
+    try {
+        const { email, username, password } = req.body;
+        const loginIdentifier = String(username ?? email ?? "").trim().toLowerCase();
+
+        // 1. Validate input
+        if (!loginIdentifier || !password) {
+            return res.status(400).json({
+                success: false,
+                message: "Username/email and password are required"
+            });
+        }
 
         // 3. Find user
         const result = await pool.query(
@@ -30,14 +77,19 @@ const login = async (req, res) => {
                 u.id,
                 u.name,
                 u.email,
+                u.username,
+                u.phone,
                 u.password_hash,
                 u.status,
                 u.token_version,
                 r.name AS role
              FROM users u
              JOIN roles r ON u.role_id = r.id
-             WHERE u.email = $1`,
-            [normalizedEmail]
+             WHERE LOWER(COALESCE(u.username, '')) = $1
+                OR LOWER(COALESCE(u.email, '')) = $1
+             ORDER BY CASE WHEN LOWER(COALESCE(u.username, '')) = $1 THEN 0 ELSE 1 END
+             LIMIT 1`,
+            [loginIdentifier]
         );
 
         // 4. User not found
@@ -100,6 +152,8 @@ const login = async (req, res) => {
                     id: user.id,
                     name: user.name,
                     email: user.email,
+                    username: user.username,
+                    phone: user.phone,
                     role: user.role,
                     status: user.status
                 }
@@ -280,6 +334,7 @@ const logout = async (req, res) => {
 
 module.exports = {
     register,
+    createStaffRequest,
     login,
     updateProfile,
     changePassword,

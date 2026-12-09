@@ -8,6 +8,8 @@ import { titleCase, useMySalary } from "../lib/crm-store";
 const buildFields = (user, roleLabel) => [
   { label: "Full name", value: user?.name ?? "\u2014" },
   { label: "Role", value: roleLabel },
+  { label: "Username", value: user?.username ?? "\u2014" },
+  { label: "Phone", value: user?.phone ?? "\u2014" },
   { label: "Email", value: user?.email ?? "\u2014" },
   { label: "Account status", value: user?.status ? String(user.status) : "Active" },
   { label: "User ID", value: user?.id ? `QT-${String(user.id).padStart(4, "0")}` : "\u2014" },
@@ -100,7 +102,7 @@ export default function Profile() {
                 <Mail className="size-3.5" /> {user?.email ?? "—"}
               </p>
               <p className="numeric flex items-center gap-2">
-                <Phone className="size-3.5" /> +91 98200 40021
+                <Phone className="size-3.5" /> {user?.phone ?? "—"}
               </p>
               <p className="flex items-center gap-2">
                 <MapPin className="size-3.5" /> Maharashtra

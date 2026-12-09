@@ -1,6 +1,8 @@
 const express = require("express");
 
 const {
+    getStaffRegistrationRequests,
+    approveStaffRegistrationRequest,
     getRoles,
     createUser,
     getUsers,
@@ -18,6 +20,20 @@ const authorize = require("../middleware/roleMiddleware");
 const router = express.Router();
 
 // All user management routes require authentication + ADMIN role
+
+router.get(
+    "/staff-requests",
+    authenticate,
+    authorize("ADMIN"),
+    getStaffRegistrationRequests
+);
+
+router.post(
+    "/staff-requests/:id/approve",
+    authenticate,
+    authorize("ADMIN"),
+    approveStaffRegistrationRequest
+);
 
 router.get(
     "/roles",

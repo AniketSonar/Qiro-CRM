@@ -3,6 +3,7 @@ const authorize = require("../middleware/roleMiddleware");
 
 const {
     register,
+    createStaffRequest,
     login,
     updateProfile,
     changePassword,
@@ -15,6 +16,7 @@ const authenticate = require("../middleware/authMiddleware");
 const router = express.Router();
 
 router.post("/register", register);
+router.post("/staff-requests", createStaffRequest);
 router.post("/login", login);
 
 router.get("/me", authenticate, (req, res) => {

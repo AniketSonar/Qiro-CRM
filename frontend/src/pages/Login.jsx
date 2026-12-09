@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -7,7 +7,7 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -18,7 +18,7 @@ export default function Login() {
     setError("");
     setBusy(true);
     try {
-      await login(email.trim(), password);
+      await login(username.trim(), password);
       navigate(location.state?.from ?? "/", { replace: true });
     } catch (err) {
       setError(err.message || "Unable to sign in");
@@ -85,16 +85,16 @@ export default function Login() {
 
           <form className="space-y-5" onSubmit={onSubmit}>
             <div>
-              <label htmlFor="email" className="sr-only">Email address</label>
+              <label htmlFor="username" className="sr-only">Username or email</label>
               <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 required
-                autoComplete="email"
-                placeholder="Email"
-                aria-label="Email address"
+                autoComplete="username"
+                placeholder="Username or email"
+                aria-label="Username or email"
                 className="h-12 w-full border-0 border-b border-neutral-400 bg-transparent px-0 text-base text-neutral-800 outline-none transition placeholder:text-neutral-500 focus:border-primary focus:ring-0"
               />
             </div>
@@ -139,6 +139,12 @@ export default function Login() {
 
             <p className="pt-1 text-center text-sm italic text-neutral-500">
               Do not share your login credentials with anyone.
+            </p>
+            <p className="text-center text-sm text-neutral-600">
+              New salesperson?{" "}
+              <Link to="/staff-signup" className="font-bold text-primary hover:underline">
+                Request staff access
+              </Link>
             </p>
           </form>
         </div>
