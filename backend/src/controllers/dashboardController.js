@@ -58,22 +58,14 @@ const getSalespersonDashboard = async (req, res) => {
                 ),
                 pool.query(
                     `WITH sales_total AS (
-                        SELECT COALESCE(SUM(final_amount), 0) AS amount
+                        SELECT COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0) AS amount
                         FROM sales
                         WHERE assigned_to = $1
                           AND COALESCE(sale_date::timestamp, created_at) >= date_trunc('month', CURRENT_DATE)
                           AND COALESCE(sale_date::timestamp, created_at) < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
-                    ),
-                    won_deals AS (
-                        SELECT COALESCE(SUM(amount), 0) AS amount
-                        FROM deals
-                        WHERE assigned_to = $1
-                          AND stage = 'CLOSED_WON'
-                          AND COALESCE(actual_close_date::timestamp, updated_at, created_at) >= date_trunc('month', CURRENT_DATE)
-                          AND COALESCE(actual_close_date::timestamp, updated_at, created_at) < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
                     )
-                    SELECT CASE WHEN sales_total.amount > 0 THEN sales_total.amount ELSE won_deals.amount END AS amount
-                    FROM sales_total CROSS JOIN won_deals`,
+                    SELECT sales_total.amount
+                    FROM sales_total`,
                     [userId]
                 ),
                 pool.query(

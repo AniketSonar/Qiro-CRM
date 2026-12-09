@@ -1,5 +1,7 @@
 const pool = require("../config/db");
 const { advanceLeadStage } = require("../utils/leadStage");
+const isSelfAssignedRole = (role) =>
+    ["SALES_PERSON", "SALES_MANAGER"].includes(String(role ?? "").toUpperCase());
 
 
 // CREATE FOLLOW-UP
@@ -60,8 +62,9 @@ const createFollowUp = async (req, res) => {
             const leadCheck = await pool.query(
                 `SELECT id
                  FROM leads
-                 WHERE id = $1`,
-                [lead_id]
+                 WHERE id = $1
+                 ${isSelfAssignedRole(req.user.role) ? "AND assigned_to = $2" : ""}`,
+                isSelfAssignedRole(req.user.role) ? [lead_id, req.user.id] : [lead_id]
             );
 
             if (leadCheck.rows.length === 0) {
@@ -170,10 +173,16 @@ const getFollowUps = async (req, res) => {
         const values = [];
         const conditions = [];
 
-        // Sales Person only sees own follow-ups
-        if (req.user.role === "SALES_PERSON") {
+        // Sales roles only see follow-ups linked to leads they can access.
+        if (isSelfAssignedRole(req.user.role)) {
             values.push(req.user.id);
-            conditions.push(`f.assigned_to = $${values.length}`);
+            const userPosition = values.length;
+            conditions.push(`f.assigned_to = $${userPosition}`);
+            conditions.push(`(f.lead_id IS NULL OR EXISTS (
+                SELECT 1 FROM leads own_lead
+                WHERE own_lead.id = f.lead_id
+                AND own_lead.assigned_to = $${userPosition}
+            ))`);
         }
 
         if (assigned_to) {
@@ -228,6 +237,7 @@ const getFollowUps = async (req, res) => {
 
                 l.first_name AS lead_first_name,
                 l.last_name AS lead_last_name,
+                l.first_call_notes,
 
                 c.first_name AS contact_first_name,
                 c.last_name AS contact_last_name
@@ -293,6 +303,7 @@ const getFollowUpById = async (req, res) => {
 
                 l.first_name AS lead_first_name,
                 l.last_name AS lead_last_name,
+                l.first_call_notes,
 
                 c.first_name AS contact_first_name,
                 c.last_name AS contact_last_name
@@ -313,8 +324,13 @@ const getFollowUpById = async (req, res) => {
 
         const values = [id];
 
-        if (req.user.role === "SALES_PERSON") {
-            query += ` AND f.assigned_to = $2`;
+        if (isSelfAssignedRole(req.user.role)) {
+            query += ` AND f.assigned_to = $2
+                AND (f.lead_id IS NULL OR EXISTS (
+                    SELECT 1 FROM leads own_lead
+                    WHERE own_lead.id = f.lead_id
+                    AND own_lead.assigned_to = $2
+                ))`;
             values.push(req.user.id);
         }
 
@@ -357,12 +373,17 @@ const updateFollowUp = async (req, res) => {
             notes
         } = req.body || {};
 
-        if (req.user.role === "SALES_PERSON") {
+        if (isSelfAssignedRole(req.user.role)) {
             const accessCheck = await pool.query(
                 `SELECT id
-                 FROM follow_ups
+                 FROM follow_ups f
                  WHERE id = $1
-                 AND assigned_to = $2`,
+                 AND assigned_to = $2
+                 AND (f.lead_id IS NULL OR EXISTS (
+                     SELECT 1 FROM leads own_lead
+                     WHERE own_lead.id = f.lead_id
+                     AND own_lead.assigned_to = $2
+                 ))`,
                 [id, req.user.id]
             );
 
@@ -468,12 +489,17 @@ const completeFollowUp = async (req, res) => {
             });
         }
 
-        if (req.user.role === "SALES_PERSON") {
+        if (isSelfAssignedRole(req.user.role)) {
             const accessCheck = await pool.query(
                 `SELECT id
-                 FROM follow_ups
+                 FROM follow_ups f
                  WHERE id = $1
-                 AND assigned_to = $2`,
+                 AND assigned_to = $2
+                 AND (f.lead_id IS NULL OR EXISTS (
+                     SELECT 1 FROM leads own_lead
+                     WHERE own_lead.id = f.lead_id
+                     AND own_lead.assigned_to = $2
+                 ))`,
                 [id, req.user.id]
             );
 
@@ -549,12 +575,17 @@ const cancelFollowUp = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (req.user.role === "SALES_PERSON") {
+        if (isSelfAssignedRole(req.user.role)) {
             const accessCheck = await pool.query(
                 `SELECT id
-                 FROM follow_ups
+                 FROM follow_ups f
                  WHERE id = $1
-                 AND assigned_to = $2`,
+                 AND assigned_to = $2
+                 AND (f.lead_id IS NULL OR EXISTS (
+                     SELECT 1 FROM leads own_lead
+                     WHERE own_lead.id = f.lead_id
+                     AND own_lead.assigned_to = $2
+                 ))`,
                 [id, req.user.id]
             );
 

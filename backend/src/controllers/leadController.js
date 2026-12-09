@@ -1,6 +1,8 @@
 const pool = require("../config/db");
 const ENGAGEMENT_STATUSES = ["LEAD_PROGRESS", "QUOTED", "INTERESTED", "NOT_INTERESTED"];
 const LEAD_TEMPERATURES = ["HOT", "WARM", "COLD"];
+const isSelfAssignedRole = (role) =>
+    ["SALES_PERSON", "SALES_MANAGER"].includes(String(role ?? "").toUpperCase());
 
 let hasLeadDesignationColumnCache = null;
 let leadExtraColumnsReady = false;
@@ -12,7 +14,9 @@ const ensureLeadExtraColumns = async () => {
         ALTER TABLE leads
         ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(50),
         ADD COLUMN IF NOT EXISTS website TEXT,
-        ADD COLUMN IF NOT EXISTS amount NUMERIC(15, 2)
+        ADD COLUMN IF NOT EXISTS amount NUMERIC(15, 2),
+        ADD COLUMN IF NOT EXISTS first_call_notes TEXT,
+        ADD COLUMN IF NOT EXISTS middleman_name VARCHAR(255)
     `);
     leadExtraColumnsReady = true;
 };
@@ -59,17 +63,25 @@ const createLead = async (req, res) => {
             engagement_status,
             temperature,
             assigned_to,
-            notes
+            notes,
+            full_name,
+            first_call_notes,
+            middleman_name
         } = req.body;
 
+        const nameParts = String(full_name ?? "").trim().split(/\s+/).filter(Boolean);
+        const firstName = first_name?.trim() || nameParts.shift();
+        const lastName = last_name?.trim() || nameParts.join(" ") || null;
         const leadAmount = amount === undefined || amount === "" ? null : Number(amount);
         const engagementStatus = String(engagement_status || "LEAD_PROGRESS").toUpperCase().replace(/\s+/g, "_");
         const leadTemperature = temperature && String(temperature).toUpperCase() !== "AUTO"
             ? String(temperature).toUpperCase()
             : null;
-        const finalAssignedTo = String(req.user.role).toUpperCase() === "SALES_PERSON"
+        const finalAssignedTo = isSelfAssignedRole(req.user.role)
             ? req.user.id
-            : assigned_to || null;
+            : String(req.user.role).toUpperCase() === "ADMIN"
+                ? assigned_to || null
+                : null;
         if (!ENGAGEMENT_STATUSES.includes(engagementStatus)) {
             return res.status(400).json({ success: false, message: "Invalid lead engagement status" });
         }
@@ -83,7 +95,7 @@ const createLead = async (req, res) => {
             });
         }
 
-        if (!first_name) {
+        if (!firstName) {
             return res.status(400).json({
                 success: false,
                 message: "First name is required"
@@ -93,7 +105,7 @@ const createLead = async (req, res) => {
         // Validate source
         if (source_id) {
             const sourceResult = await pool.query(
-                `SELECT id
+                `SELECT id, name
                  FROM lead_sources
                  WHERE id = $1
                  AND is_active = TRUE`,
@@ -106,10 +118,16 @@ const createLead = async (req, res) => {
                     message: "Invalid or inactive lead source"
                 });
             }
+            if (/^(middleman|referral)$/i.test(String(sourceResult.rows[0].name ?? "").trim()) && !middleman_name?.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Middleman name is required for this source"
+                });
+            }
         }
 
         // Validate assigned user
-        if (assigned_to) {
+        if (finalAssignedTo) {
             const userResult = await pool.query(
                 `SELECT u.id
                  FROM users u
@@ -117,7 +135,7 @@ const createLead = async (req, res) => {
                  WHERE u.id = $1
                  AND u.status = 'ACTIVE'
                  AND r.name IN ('SALES_PERSON', 'SALES_MANAGER')`,
-                [assigned_to]
+                [finalAssignedTo]
             );
 
             if (userResult.rows.length === 0) {
@@ -147,16 +165,18 @@ const createLead = async (req, res) => {
                     engagement_status,
                     temperature,
                     assigned_to,
-                    notes
+                    notes,
+                    first_call_notes,
+                    middleman_name
                 )
                 VALUES (
                     $1, $2, $3, $4, $5, $6, $7,
-                    $8, $9, $10, $11, $12, $13, $14, $15
+                    $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
                 )
                 RETURNING *`,
                 [
-                    first_name.trim(),
-                    last_name?.trim() || null,
+                    firstName,
+                    lastName,
                     email?.trim().toLowerCase() || null,
                     phone?.trim() || null,
                     whatsapp?.trim() || null,
@@ -169,7 +189,9 @@ const createLead = async (req, res) => {
                     engagementStatus,
                     leadTemperature,
                     finalAssignedTo,
-                    notes?.trim() || null
+                    notes?.trim() || null,
+                    first_call_notes?.trim() || null,
+                    middleman_name?.trim() || null
                 ]
             )
             : await pool.query(
@@ -187,16 +209,18 @@ const createLead = async (req, res) => {
                     engagement_status,
                     temperature,
                     assigned_to,
-                    notes
+                    notes,
+                    first_call_notes,
+                    middleman_name
                 )
                 VALUES (
                     $1, $2, $3, $4, $5, $6, $7,
-                    $8, $9, $10, $11, $12, $13, $14
+                    $8, $9, $10, $11, $12, $13, $14, $15, $16
                 )
                 RETURNING *`,
                 [
-                    first_name.trim(),
-                    last_name?.trim() || null,
+                    firstName,
+                    lastName,
                     email?.trim().toLowerCase() || null,
                     phone?.trim() || null,
                     whatsapp?.trim() || null,
@@ -208,7 +232,9 @@ const createLead = async (req, res) => {
                     engagementStatus,
                     leadTemperature,
                     finalAssignedTo,
-                    notes?.trim() || null
+                    notes?.trim() || null,
+                    first_call_notes?.trim() || null,
+                    middleman_name?.trim() || null
                 ]
             );
 
@@ -255,8 +281,8 @@ const getLeads = async (req, res) => {
         const values = [];
         const conditions = [];
 
-                // Role-based lead visibility
-        if (req.user.role === "SALES_PERSON") {
+                // Sales roles only see leads assigned to their own account.
+                if (isSelfAssignedRole(req.user.role)) {
             values.push(req.user.id);
             conditions.push(`l.assigned_to = $${values.length}`);
         }
@@ -327,13 +353,17 @@ const getLeads = async (req, res) => {
                 l.last_name,
                 l.email,
                 l.phone,
+                l.whatsapp,
                 l.company,
+                l.website,
                 ${designationSelect}
                 l.amount,
                 l.status,
                 l.engagement_status,
                 l.temperature,
                 l.notes,
+                l.first_call_notes,
+                l.middleman_name,
                 l.created_at,
                 l.updated_at,
 
@@ -403,13 +433,17 @@ const getLeadById = async (req, res) => {
                 l.last_name,
                 l.email,
                 l.phone,
+                l.whatsapp,
                 l.company,
+                l.website,
                 ${designationSelect}
                 l.amount,
                 l.status,
                 l.engagement_status,
                 l.temperature,
                 l.notes,
+                l.first_call_notes,
+                l.middleman_name,
                 l.created_at,
                 l.updated_at,
 
@@ -432,8 +466,8 @@ const getLeadById = async (req, res) => {
 
         const values = [id];
 
-        // Sales Person can only access their assigned lead
-        if (req.user.role === "SALES_PERSON") {
+        // Sales roles can only access their assigned leads.
+        if (isSelfAssignedRole(req.user.role)) {
             query += ` AND l.assigned_to = $2`;
             values.push(req.user.id);
         }
@@ -472,7 +506,7 @@ const updateLead = async (req, res) => {
         await ensureLeadExtraColumns();
         const { id } = req.params;
 
-        if (req.user.role === "SALES_PERSON") {
+        if (isSelfAssignedRole(req.user.role)) {
             const accessCheck = await pool.query(
                 `SELECT id
                 FROM leads
@@ -502,9 +536,15 @@ const updateLead = async (req, res) => {
             source_id,
             engagement_status,
             temperature,
-            notes
+            notes,
+            full_name,
+            first_call_notes,
+            middleman_name
         } = req.body;
 
+        const nameParts = String(full_name ?? "").trim().split(/\s+/).filter(Boolean);
+        const firstName = first_name?.trim() || nameParts.shift();
+        const lastName = last_name?.trim() || nameParts.join(" ") || null;
         const leadAmount = amount === undefined || amount === "" ? null : Number(amount);
         if (leadAmount !== null && (!Number.isFinite(leadAmount) || leadAmount < 0)) {
             return res.status(400).json({
@@ -540,7 +580,7 @@ const updateLead = async (req, res) => {
             return res.status(400).json({ success: false, message: "Temperature must be Hot, Warm or Cold" });
         }
 
-        if (!first_name) {
+        if (!firstName) {
             return res.status(400).json({
                 success: false,
                 message: "First name is required"
@@ -549,7 +589,7 @@ const updateLead = async (req, res) => {
 
         if (source_id) {
             const sourceResult = await pool.query(
-                `SELECT id
+                `SELECT id, name
                  FROM lead_sources
                  WHERE id = $1
                  AND is_active = TRUE`,
@@ -560,6 +600,12 @@ const updateLead = async (req, res) => {
                 return res.status(400).json({
                     success: false,
                     message: "Invalid or inactive lead source"
+                });
+            }
+            if (/^(middleman|referral)$/i.test(String(sourceResult.rows[0].name ?? "").trim()) && !middleman_name?.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Middleman name is required for this source"
                 });
             }
         }
@@ -573,22 +619,24 @@ const updateLead = async (req, res) => {
                     first_name = $1,
                     last_name = $2,
                     email = $3,
-                    phone = $4,
-                          whatsapp = $5,
-                          company = $6,
-                          website = $7,
-                          designation = $8,
-                                                    amount = $9,
-                                                    source_id = $10,
-                                                    notes = $11,
-                                                    engagement_status = $12,
-                                                    temperature = $13,
+                    phone = COALESCE($4, phone),
+                    whatsapp = $5,
+                    company = $6,
+                    website = $7,
+                    designation = $8,
+                    amount = COALESCE($9, amount),
+                    source_id = $10,
+                    notes = COALESCE($11, notes),
+                    engagement_status = $12,
+                    temperature = $13,
+                    first_call_notes = $14,
+                    middleman_name = $15,
                     updated_at = CURRENT_TIMESTAMP
-                                            WHERE id = $14
+                 WHERE id = $16
                  RETURNING *`,
                 [
-                    first_name.trim(),
-                    last_name?.trim() || null,
+                    firstName,
+                    lastName,
                     email?.trim().toLowerCase() || null,
                     phone?.trim() || null,
                     whatsapp?.trim() || null,
@@ -600,6 +648,8 @@ const updateLead = async (req, res) => {
                     notes?.trim() || null,
                     engagementStatus,
                     leadTemperature,
+                    first_call_notes?.trim() || null,
+                    middleman_name?.trim() || null,
                     id
                 ]
             )
@@ -609,21 +659,23 @@ const updateLead = async (req, res) => {
                     first_name = $1,
                     last_name = $2,
                     email = $3,
-                    phone = $4,
+                          phone = COALESCE($4, phone),
                           whatsapp = $5,
                           company = $6,
                           website = $7,
-                                                    amount = $8,
-                                                    source_id = $9,
-                                                    notes = $10,
-                                                    engagement_status = $11,
-                                                    temperature = $12,
+                          amount = COALESCE($8, amount),
+                          source_id = $9,
+                          notes = COALESCE($10, notes),
+                          engagement_status = $11,
+                          temperature = $12,
+                          first_call_notes = $13,
+                          middleman_name = $14,
                     updated_at = CURRENT_TIMESTAMP
-                                            WHERE id = $13
+                 WHERE id = $15
                  RETURNING *`,
                 [
-                    first_name.trim(),
-                    last_name?.trim() || null,
+                          firstName,
+                          lastName,
                     email?.trim().toLowerCase() || null,
                     phone?.trim() || null,
                     whatsapp?.trim() || null,
@@ -634,6 +686,8 @@ const updateLead = async (req, res) => {
                     notes?.trim() || null,
                     engagementStatus,
                     leadTemperature,
+                    first_call_notes?.trim() || null,
+                    middleman_name?.trim() || null,
                     id
                 ]
             );
@@ -665,7 +719,7 @@ const deleteLead = async (req, res) => {
         const conditions = ["id = $1"];
         const values = [id];
 
-        if (req.user.role === "SALES_PERSON") {
+        if (isSelfAssignedRole(req.user.role)) {
             conditions.push("assigned_to = $2");
             values.push(req.user.id);
         }
@@ -709,7 +763,7 @@ const updateLeadStatus = async (req, res) => {
         const { id } = req.params;
         const { status } = req.body;
 
-        if (req.user.role === "SALES_PERSON") {
+        if (isSelfAssignedRole(req.user.role)) {
             const accessCheck = await pool.query(
                 `SELECT id
                 FROM leads

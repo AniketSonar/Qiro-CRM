@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api } from "./api";
+import { api, getStoredUser } from "./api";
 import * as demo from "./crm-data";
 
 /* ---------- helpers ---------- */
@@ -52,22 +52,24 @@ const requestCache = new Map();
 const inflight = new Map();
 
 function fetchCached(path, cacheKey = path) {
-  if (requestCache.has(cacheKey)) return Promise.resolve(requestCache.get(cacheKey));
-  if (inflight.has(cacheKey)) return inflight.get(cacheKey);
+  const user = getStoredUser();
+  const scopedCacheKey = `${user?.id ?? "anonymous"}:${user?.role ?? ""}:${cacheKey}`;
+  if (requestCache.has(scopedCacheKey)) return Promise.resolve(requestCache.get(scopedCacheKey));
+  if (inflight.has(scopedCacheKey)) return inflight.get(scopedCacheKey);
 
   const request = api
     .get(path)
     .then((res) => {
-      requestCache.set(cacheKey, res);
-      inflight.delete(cacheKey);
+      requestCache.set(scopedCacheKey, res);
+      inflight.delete(scopedCacheKey);
       return res;
     })
     .catch((error) => {
-      inflight.delete(cacheKey);
+      inflight.delete(scopedCacheKey);
       throw error;
     });
 
-  inflight.set(cacheKey, request);
+  inflight.set(scopedCacheKey, request);
   return request;
 }
 
@@ -82,6 +84,8 @@ export function invalidate() {
 function useApi(path, mapper, fallback, cacheKey = path) {
   const [state, setState] = useState({ data: [], loading: true, error: null, live: false });
   const [v, setV] = useState(version);
+  const user = getStoredUser();
+  const viewer = `${user?.id ?? "anonymous"}:${user?.role ?? ""}`;
 
   useEffect(() => {
     const fn = (n) => setV(n);
@@ -92,20 +96,20 @@ function useApi(path, mapper, fallback, cacheKey = path) {
   useEffect(() => {
     let alive = true;
     setState((prev) => ({ ...prev, loading: true }));
-    fetchCached(path, cacheKey)
+    fetchCached(path, `${viewer}:${cacheKey}`)
       .then((res) => {
         if (!alive) return;
         setState({ data: mapper(res), loading: false, error: null, live: true });
       })
       .catch((error) => {
         if (!alive) return;
-        console.warn(`[crm] ${path} failed: ${error.message} — showing demo rows`);
+        console.warn(`[crm] ${path} failed: ${error.message} — using fallback data`);
         setState({ data: fallback, loading: false, error, live: false });
       });
     return () => {
       alive = false;
     };
-  }, [path, v, cacheKey]);
+  }, [path, v, cacheKey, viewer]);
 
   return { ...state, refresh: invalidate };
 }
@@ -225,6 +229,7 @@ const mapFollowUps = (res) =>
       status,
       owner: f.assigned_user || "Unassigned",
       note: f.notes || "No notes yet",
+      firstCallNotes: f.first_call_notes || "",
       raw: f
     };
   });
@@ -292,7 +297,7 @@ const mapNotifications = (res) =>
 
 /* ---------- resource hooks ---------- */
 
-export const useLeads = () => useApi("/leads?limit=100", mapLeads, demo.leads);
+export const useLeads = () => useApi("/leads?limit=100", mapLeads, []);
 export const useDeals = () => useApi("/deals?limit=100", mapDeals, demo.deals);
 export const useCustomers = () => useApi("/customers?limit=100", mapCustomers, demo.customers);
 export const useContacts = () => useApi("/contacts?limit=100", mapContacts, demo.contacts);
@@ -352,34 +357,35 @@ export function useDashboard() {
   const leads = useLeads();
   const deals = useDeals();
   const followUps = useFollowUps();
+  const sales = useSales();
 
   return useMemo(() => {
     const leadRows = leads.data;
     const dealRows = deals.data;
     const fuRows = followUps.data;
+    const saleRows = sales.data.filter((sale) => sale.status !== "Refunded");
 
     const open = dealRows.filter((d) => d.stage !== "Deal done" && d.stage !== "Lost");
     const won = dealRows.filter((d) => d.stage === "Deal done");
-    const openValue = open.reduce((s, d) => s + d.value, 0);
-    const wonValue = won.reduce((s, d) => s + d.value, 0);
+    const collected = saleRows.reduce((sum, sale) => sum + sale.amountPaid, 0);
     const overdue = fuRows.filter((f) => f.status === "Overdue").length;
     const activeLeads = leadRows.filter((l) => l.stage !== "Deal done" && l.stage !== "Lost").length;
     const unassigned = leadRows.filter((l) => l.owner === "Unassigned").length;
 
     const kpis = [
       {
-        label: "Open pipeline",
-        value: inr(openValue),
-        delta: `${open.length} deals`,
+        label: "Total Collected Revenue",
+        value: inr(collected),
+        delta: `${saleRows.length} invoices`,
         trend: "up",
-        hint: "weighted across stages"
+        hint: "payments received"
       },
       {
-        label: "Deal done revenue",
-        value: inr(wonValue),
+        label: "Converted Deals",
+        value: String(won.length),
         delta: `${won.length} closed`,
         trend: "up",
-        hint: "all completed deals"
+        hint: "deals marked won"
       },
       {
         label: "Active leads",
@@ -415,33 +421,46 @@ export function useDashboard() {
       };
     });
 
-    const monthKey = (label) => label;
     const trend = new Map();
-    dealRows.forEach((d) => {
-      const parsed = new Date(d.close);
-      const label = Number.isNaN(parsed.getTime())
-        ? "—"
-        : parsed.toLocaleDateString("en-IN", { month: "short" });
-      const row = trend.get(monthKey(label)) ?? { month: label, won: 0, pipeline: 0 };
-      const lakhs = d.value / 1e5;
-      if (d.stage === "Deal done") row.won += lakhs;
-      else row.pipeline += lakhs;
-      trend.set(monthKey(label), row);
+    const monthInfo = (value) => {
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) return { key: "—", label: "—" };
+      return {
+        key: `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}`,
+        label: parsed.toLocaleDateString("en-IN", { month: "short", year: "2-digit" })
+      };
+    };
+    dealRows.filter((d) => open.includes(d)).forEach((deal) => {
+      const month = monthInfo(deal.raw.expected_close_date || deal.raw.actual_close_date);
+      if (month.key === "—") return;
+      const row = trend.get(month.key) ?? { month: month.label, won: 0, pipeline: 0 };
+      row.pipeline += deal.value / 1e5;
+      trend.set(month.key, row);
     });
-    const revenueTrend = [...trend.values()].filter((r) => r.month !== "—");
+    saleRows.forEach((sale) => {
+      const month = monthInfo(sale.raw.sale_date || sale.raw.created_at);
+      if (month.key === "—") return;
+      const row = trend.get(month.key) ?? { month: month.label, won: 0, pipeline: 0 };
+      row.won += sale.amountPaid / 1e5;
+      trend.set(month.key, row);
+    });
+    const revenueTrend = [...trend.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, row]) => row);
 
     const repMap = new Map();
-    dealRows.forEach((d) => {
-      const row = repMap.get(d.owner) ?? { rep: d.owner, won: 0, target: 0 };
-      if (d.stage === "Deal done") row.won += d.value / 1e5;
-      row.target += d.value / 1e5;
-      repMap.set(d.owner, row);
+    saleRows.forEach((sale) => {
+      const row = repMap.get(sale.owner) ?? { rep: sale.owner, collected: 0 };
+      row.collected += sale.amountPaid / 1e5;
+      repMap.set(sale.owner, row);
     });
-    const repPerformance = [...repMap.values()].sort((a, b) => b.won - a.won).slice(0, 6);
+    const repPerformance = [...repMap.values()]
+      .sort((a, b) => b.collected - a.collected)
+      .slice(0, 6);
 
     return {
-      loading: leads.loading || deals.loading || followUps.loading,
-      live: leads.live || deals.live || followUps.live,
+      loading: leads.loading || deals.loading || followUps.loading || sales.loading,
+      live: leads.live || deals.live || followUps.live || sales.live,
       leads: leadRows,
       deals: dealRows,
       followUps: fuRows,
@@ -450,10 +469,10 @@ export function useDashboard() {
       stageFunnel,
       revenueTrend,
       sourceLive: leads.live,
-      revenueLive: deals.live,
+      revenueLive: sales.live,
       repPerformance
     };
-  }, [leads, deals, followUps]);
+  }, [leads, deals, followUps, sales]);
 }
 
 export function usePipeline() {
@@ -559,6 +578,8 @@ export function useLookups() {
 function useRaw(path, pick, empty) {
   const [state, setState] = useState({ data: empty, loading: true, error: null });
   const [v, setV] = useState(version);
+  const user = getStoredUser();
+  const viewer = `${user?.id ?? "anonymous"}:${user?.role ?? ""}`;
 
   useEffect(() => {
     const fn = (n) => setV(n);
@@ -570,14 +591,14 @@ function useRaw(path, pick, empty) {
     if (!path) return undefined;
     let alive = true;
     setState((prev) => ({ ...prev, loading: true }));
-    fetchCached(path)
+    fetchCached(path, `${viewer}:${path}`)
       .then((res) => alive && setState({ data: pick(res), loading: false, error: null }))
       .catch((error) => alive && setState({ data: empty, loading: false, error }));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, v]);
+  }, [path, v, viewer]);
 
   return state;
 }

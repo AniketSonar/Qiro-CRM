@@ -96,7 +96,12 @@ const initSalespersonDashboardSchema = async () => {
     await pool.query(`
         ALTER TABLE leads
             ADD COLUMN IF NOT EXISTS temperature VARCHAR(10),
-            ADD COLUMN IF NOT EXISTS engagement_status VARCHAR(20) NOT NULL DEFAULT 'LEAD_PROGRESS';
+            ADD COLUMN IF NOT EXISTS engagement_status VARCHAR(20) NOT NULL DEFAULT 'LEAD_PROGRESS',
+            ADD COLUMN IF NOT EXISTS first_call_notes TEXT,
+            ADD COLUMN IF NOT EXISTS middleman_name VARCHAR(255),
+            ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(50),
+            ADD COLUMN IF NOT EXISTS website TEXT,
+            ADD COLUMN IF NOT EXISTS amount NUMERIC(15, 2);
         ALTER TABLE quotations
             ADD COLUMN IF NOT EXISTS sent_at TIMESTAMP WITH TIME ZONE;
 

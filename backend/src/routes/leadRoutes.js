@@ -60,7 +60,7 @@ router.patch(
 router.patch(
     "/:id/assign",
     authenticate,
-    authorize("ADMIN", "SALES_MANAGER"),
+    authorize("ADMIN"),
     assignLead
 );
 
