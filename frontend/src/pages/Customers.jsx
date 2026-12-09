@@ -168,8 +168,6 @@ export default function Customers() {
     for (const id of sel.selected) await crud.customers.update(id, { assigned_to: userId });
   };
 
-  const lifetime = customers.reduce((s, c) => s + c.lifetime, 0);
-
   return (
     <AppShell
       title="Convert customers"
@@ -186,13 +184,8 @@ export default function Customers() {
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <StatCard label="Active accounts" value={String(customers.length)} hint="converted deals" />
-        <StatCard label="Lifetime value" value={currency(lifetime)} hint="all accounts" />
-        <StatCard
-          label="Avg account value"
-          value={currency(customers.length ? Math.round(lifetime / customers.length) : 0)}
-        />
         <StatCard label="Won deals ready" value={String(wonDeals.length)} hint="available to convert" />
       </div>
 
@@ -218,14 +211,13 @@ export default function Customers() {
             <Th>Primary contact</Th>
             <Th>Type</Th>
             <Th>Customer since</Th>
-            <Th className="text-right">Lifetime value</Th>
             <Th>Assigned to</Th>
             <Th />
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 ? (
-            <EmptyRow colSpan={8} message={loading ? "Loading customers…" : "No customers yet"} />
+            <EmptyRow colSpan={7} message={loading ? "Loading customers…" : "No customers yet"} />
           ) : (
             rows.map((c) => (
               <>
@@ -256,7 +248,6 @@ export default function Customers() {
                 <Td className="text-sm">{c.contact}</Td>
                 <Td className="text-muted-foreground">{c.industry}</Td>
                 <Td className="numeric text-sm">{c.since}</Td>
-                <Td className="numeric text-right font-bold">{currency(c.lifetime)}</Td>
                 <Td className="text-sm">{c.owner}</Td>
                 <Td className="text-right">
                   <div onClick={(event) => event.stopPropagation()}>
@@ -274,7 +265,7 @@ export default function Customers() {
               </tr>
               {expandedCustomer === c.id ? (
                 <tr key={`${c.id}-customer-info`}>
-                  <td colSpan={8} className="p-0">
+                  <td colSpan={7} className="p-0">
                     <InlineCustomerInfo customer={c} />
                   </td>
                 </tr>

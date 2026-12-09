@@ -180,7 +180,6 @@ const mapCustomers = (res) =>
       "—",
     industry: titleCase(c.customer_type) || "—",
     since: dateLabel(c.converted_at || c.created_at),
-    lifetime: num(c.deal_amount),
     health: c.status === "ACTIVE" ? "Healthy" : titleCase(c.status),
     owner: c.assigned_user || "Unassigned",
     raw: c
