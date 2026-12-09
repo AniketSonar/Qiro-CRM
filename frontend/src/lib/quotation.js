@@ -1041,7 +1041,7 @@ export function buildInvoicePdf(sale, customerName = null, options = {}) {
   const totalRounded = Math.round(finalAmount);
   const gstTotal = cgstAmt + sgstAmt;
   const taxableAmount = totalRounded - gstTotal;
-  const invoiceAmount = (amount) => `${Number(amount || 0).toLocaleString("en-IN")}`;
+  const invoiceAmount = (amount) => `Rs. ${Number(amount || 0).toLocaleString("en-IN")}`;
 
   // Helper: draw bordered cell
   const drawCell = (x, cy, w, h, opts = {}) => {

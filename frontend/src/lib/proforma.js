@@ -108,7 +108,7 @@ export function buildProformaPdf(quotation, options = {}) {
     total: { label: isPartial ? "Total Value" : "Grand Total", value: money(grand) },
     due: {
       label: isPartial ? `Amount Payable (${percent}%)` : "Balance Due",
-      value: `INR ${money(payable)}`
+      value: money(payable)
     },
     notes: [],
     terms: { title: "Terms & Conditions", lines: [`Payment Schedule: ${paymentTitle}`, paymentNote] },

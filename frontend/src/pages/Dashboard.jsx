@@ -76,7 +76,7 @@ function SalespersonDashboard({
     { label: "Achieved Target", value: currency(kpis.achievedTarget) },
     { label: "Pending Target", value: currency(kpis.pendingTarget) },
     { label: "Current Salary", value: currency(kpis.currentSalary) },
-    { label: "Active Leads", value: String(kpis.activeLeads) },
+    { label: "Open leads", value: String(kpis.activeLeads) },
     {
       label: "Quoted",
       value: String(kpis.quotedCount),
@@ -106,8 +106,8 @@ function SalespersonDashboard({
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel
-          title="Lead progress & status trends"
-          description="Lead activity grouped by time period"
+          title="Lead updates over time"
+          description="Lead activity by week or month"
           action={
             <div className="flex items-center rounded-lg border border-border p-0.5">
               {["weekly", "monthly"].map((option) => (
@@ -168,7 +168,7 @@ function SalespersonDashboard({
           )}
         </Panel>
 
-        <Panel title="Lead temperature" description="Distribution of your assigned leads">
+        <Panel title="Lead interest" description="Group leads by how interested they are">
           {hasTemperatureData ? (
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -220,15 +220,15 @@ function SalespersonDashboard({
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Panel
-          title="Revenue momentum"
-          description="Closed sales vs open pipeline, in ₹ lakh"
+          title="Money received and expected sales"
+          description="Amounts in ₹ lakh; hover to see the full amount"
           action={
             <div className="flex items-center gap-3 text-xs font-semibold">
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="size-2 rounded-full bg-chart-1" /> Pipeline
+                <span className="size-2 rounded-full bg-chart-1" /> Expected sales
               </span>
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="size-2 rounded-full bg-chart-3" /> Deal done
+                <span className="size-2 rounded-full bg-chart-3" /> Money received
               </span>
             </div>
           }
@@ -262,6 +262,7 @@ function SalespersonDashboard({
                     tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
                   />
                   <Tooltip
+                    formatter={(value, name) => [currency(Number(value) * 100000), name]}
                     contentStyle={{
                       borderRadius: 12,
                       border: "1px solid var(--color-border)",
@@ -273,6 +274,7 @@ function SalespersonDashboard({
                   <Area
                     type="monotone"
                     dataKey="pipeline"
+                    name="Expected sales"
                     stroke="var(--color-chart-1)"
                     strokeWidth={2.4}
                     fill="url(#salesPipeFill)"
@@ -280,6 +282,7 @@ function SalespersonDashboard({
                   <Area
                     type="monotone"
                     dataKey="won"
+                    name="Money received"
                     stroke="var(--color-chart-3)"
                     strokeWidth={2.4}
                     fill="url(#salesWonFill)"
@@ -294,7 +297,7 @@ function SalespersonDashboard({
           )}
         </Panel>
 
-        <Panel title="Lead sources" description="Your leads by source" bodyClassName="px-2 pb-4">
+        <Panel title="Where leads come from" description="Number of leads from each source" bodyClassName="px-2 pb-4">
           {sourceLive && hasSourceData ? (
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -331,7 +334,14 @@ function SalespersonDashboard({
   );
 }
 
-function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, followUpLive }) {
+function AdminDashboard({
+  leads,
+  followUps,
+  sales,
+  periodDays,
+  revenueLive,
+  followUpLive
+}) {
   const { data: users, loading: usersLoading } = useUsers();
   const salespeople = users.filter((u) =>
     String(u.role ?? "").toUpperCase().replace(/\s+/g, "_") === "SALES_PERSON"
@@ -357,6 +367,45 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
     () => followUps.filter((row) => isInPeriod(row.raw.created_at || row.raw.scheduled_at)),
     [followUps, periodBounds]
   );
+  const periodPaymentTrend = useMemo(() => {
+    const weeks = new Map();
+    periodSales.forEach((sale) => {
+      const date = new Date(sale.raw.sale_date || sale.raw.created_at);
+      if (Number.isNaN(date.getTime())) return;
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      const row = weeks.get(key) ?? {
+        week: date.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+        collected: 0
+      };
+      row.collected += sale.amountPaid;
+      weeks.set(key, row);
+    });
+    return [...weeks.entries()]
+      .sort(([first], [second]) => first.localeCompare(second))
+      .map(([, row]) => row);
+  }, [periodSales]);
+  const periodLeadSources = useMemo(() => {
+    const sources = new Map();
+    leads.filter((lead) => isInPeriod(lead.raw.created_at)).forEach((lead) => {
+      const source = lead.source || "Other";
+      sources.set(source, (sources.get(source) ?? 0) + 1);
+    });
+    return [...sources.entries()]
+      .map(([source, count]) => ({ source, count }))
+      .sort((first, second) => second.count - first.count);
+  }, [leads, periodBounds]);
+  const leadStages = useMemo(() => {
+    const stages = new Map();
+    leads.forEach((lead) => {
+      const stage = lead.stage || "New";
+      stages.set(stage, (stages.get(stage) ?? 0) + 1);
+    });
+    return [...stages.entries()]
+      .map(([stage, count]) => ({ stage, count }))
+      .sort((first, second) => second.count - first.count);
+  }, [leads]);
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const tomorrowStart = new Date(todayStart);
@@ -400,7 +449,7 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
   const invoiceRevenue = periodSales.reduce((sum, sale) => sum + sale.amountPaid, 0);
   const revenueTotal = periodRevenueByRep.reduce((sum, row) => sum + row.collected, 0);
   const agendaBreakdown = [
-    { status: "Overdue", count: periodFollowUps.filter((row) => row.status === "Overdue").length },
+    { status: "Late", count: periodFollowUps.filter((row) => row.status === "Overdue").length },
     { status: "Today", count: periodFollowUps.filter((row) => row.status === "Today").length },
     { status: "Upcoming", count: periodFollowUps.filter((row) => row.status === "Upcoming").length },
     { status: "Completed", count: periodFollowUps.filter((row) => row.status === "Done").length }
@@ -413,10 +462,10 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
     "var(--color-chart-5)"
   ];
   const stats = [
-    { label: "Total Salespersons", value: usersLoading ? "…" : String(salespeople.length), hint: "sales team members" },
+    { label: "Salespeople", value: usersLoading ? "…" : String(salespeople.length), hint: "team members" },
     { label: "Today's Leads", value: String(todayLeads), hint: "created today" },
-    { label: "Active Leads", value: String(activeLeads), hint: "open pipeline" },
-    { label: "Invoice Revenue", value: currency(invoiceRevenue), hint: `collected in last ${periodDays} days` }
+    { label: "Open leads", value: String(activeLeads), hint: "leads being worked on" },
+    { label: "Payments received", value: currency(invoiceRevenue), hint: `in the last ${periodDays} days` }
   ];
 
   return (
@@ -426,7 +475,7 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Completed leads by salesperson" description={`Completed in the last ${periodDays} days`}>
+        <Panel title="Leads closed by salesperson" description={`Closed in the last ${periodDays} days`}>
           {completedLeadBreakdown.length > 0 ? (
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -460,12 +509,12 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
             </div>
           ) : (
             <div className="grid h-[300px] place-items-center text-sm text-muted-foreground">
-              No completed leads assigned to salespeople yet.
+              No closed leads yet.
             </div>
           )}
         </Panel>
 
-        <Panel title="Invoice revenue by salesperson" description={`Share of collected revenue in the last ${periodDays} days`}>
+        <Panel title="Payments received by salesperson" description={`Share of payments received in the last ${periodDays} days`}>
           {revenueTotal > 0 ? (
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -488,11 +537,11 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
                     tickLine={false}
                     axisLine={false}
                     width={54}
-                    label={{ value: "Revenue share (%)", angle: -90, position: "insideLeft", fill: "var(--color-muted-foreground)", fontSize: 11 }}
+                    label={{ value: "Percent of total", angle: -90, position: "insideLeft", fill: "var(--color-muted-foreground)", fontSize: 11 }}
                     tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
                   />
                   <Tooltip
-                    formatter={(value) => [`${Number(value).toFixed(1)}%`, "Revenue share"]}
+                    formatter={(value) => [`${Number(value).toFixed(1)}%`, "Percent of total"]}
                     contentStyle={{
                       borderRadius: 12,
                       border: "1px solid var(--color-border)",
@@ -506,14 +555,14 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
             </div>
           ) : (
             <div className="grid h-[300px] place-items-center text-sm text-muted-foreground">
-              {revenueLive ? "No collected invoice revenue yet." : "Invoice revenue data is unavailable."}
+              {revenueLive ? "No payments received yet." : "Payment data is unavailable."}
             </div>
           )}
         </Panel>
 
-        <Panel title="Agenda by schedule" description={`Follow-ups created in the last ${periodDays} days`} className="xl:col-span-2">
+        <Panel title="Follow-up status" description={`Follow-ups from the last ${periodDays} days`}>
           {periodFollowUps.length > 0 ? (
-            <div className="h-[280px] w-full">
+            <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={agendaBreakdown} margin={{ top: 12, right: 16, bottom: 4, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
@@ -531,7 +580,7 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
                     tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
                   />
                   <Tooltip
-                    formatter={(value) => [`${value} follow-ups`, "Agenda"]}
+                    formatter={(value) => [`${value} follow-ups`, "Follow-ups"]}
                     cursor={{ fill: "var(--color-muted)" }}
                     contentStyle={{
                       borderRadius: 12,
@@ -540,7 +589,7 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
                       fontSize: 12
                     }}
                   />
-                  <Bar dataKey="count" name="Follow-ups" radius={[8, 8, 0, 0]} barSize={42}>
+                  <Bar dataKey="count" name="Follow-ups" radius={[8, 8, 0, 0]} barSize={30}>
                     {agendaBreakdown.map((row, index) => (
                       <Cell key={row.status} fill={pieColors[index % pieColors.length]} />
                     ))}
@@ -549,8 +598,100 @@ function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, foll
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="grid h-[280px] place-items-center text-sm text-muted-foreground">
-              {followUpLive ? `No agenda items in the last ${periodDays} days.` : "Agenda data is unavailable."}
+            <div className="grid h-[220px] place-items-center text-sm text-muted-foreground">
+              {followUpLive ? `No follow-ups in the last ${periodDays} days.` : "Follow-up data is unavailable."}
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Payments received over time" description={`Weekly payments in the last ${periodDays} days`}>
+          {periodPaymentTrend.length > 0 ? (
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={periodPaymentTrend} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                  <defs>
+                    <linearGradient id="adminPaymentsFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--color-chart-3)" stopOpacity={0.32} />
+                      <stop offset="100%" stopColor="var(--color-chart-3)" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
+                  <XAxis dataKey="week" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
+                  <YAxis tickFormatter={(value) => currency(value)} tickLine={false} axisLine={false} width={72} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                  <Tooltip
+                    formatter={(value) => [currency(value), "Payments received"]}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Area type="monotone" dataKey="collected" name="Payments received" stroke="var(--color-chart-3)" strokeWidth={2.4} fill="url(#adminPaymentsFill)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[220px] place-items-center text-sm text-muted-foreground">
+              No payments received in this period yet.
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Leads by source" description={`Leads created in the last ${periodDays} days`}>
+          {periodLeadSources.length > 0 ? (
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={periodLeadSources} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
+                  <XAxis dataKey="source" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
+                  <Tooltip
+                    formatter={(value) => [`${value} leads`, "Leads"]}
+                    cursor={{ fill: "var(--color-muted)" }}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Bar dataKey="count" name="Leads" radius={[8, 8, 0, 0]} fill="var(--color-chart-2)" barSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[220px] place-items-center text-sm text-muted-foreground">
+              No leads were created in this period.
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Leads by step" description="Current number of leads at each step">
+          {leadStages.length > 0 ? (
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={leadStages} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
+                  <XAxis dataKey="stage" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
+                  <Tooltip
+                    formatter={(value) => [`${value} leads`, "Leads"]}
+                    cursor={{ fill: "var(--color-muted)" }}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Bar dataKey="count" name="Leads" radius={[8, 8, 0, 0]} fill="var(--color-chart-1)" barSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[220px] place-items-center text-sm text-muted-foreground">
+              No leads to show yet.
             </div>
           )}
         </Panel>
@@ -610,7 +751,7 @@ export default function Dashboard() {
           to="/pipeline"
           className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
         >
-          Open pipeline <ArrowRight className="size-4" />
+          View sales progress <ArrowRight className="size-4" />
         </Link>
       </div>
     }
@@ -639,11 +780,11 @@ export default function Dashboard() {
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Panel
-    title="Collected revenue & pipeline"
-    description="Payments received and open pipeline, in ₹ lakh"
+    title="Money received and expected sales"
+    description="Amounts in ₹ lakh; hover to see the full amount"
     action={<div className="flex items-center gap-3 text-xs font-semibold">
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="size-2 rounded-full bg-chart-1" /> Open pipeline
+                <span className="size-2 rounded-full bg-chart-1" /> Expected sales
               </span>
               <span className="flex items-center gap-1.5 text-muted-foreground">
                 <span className="size-2 rounded-full bg-chart-3" /> Collected
@@ -678,6 +819,7 @@ export default function Dashboard() {
     tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
   />
                 <Tooltip
+                formatter={(value, name) => [currency(Number(value) * 100000), name]}
     contentStyle={{
       borderRadius: 12,
       border: "1px solid var(--color-border)",
@@ -689,6 +831,7 @@ export default function Dashboard() {
                 <Area
     type="monotone"
     dataKey="pipeline"
+    name="Expected sales"
     stroke="var(--color-chart-1)"
     strokeWidth={2.4}
     fill="url(#pipeFill)"
@@ -696,6 +839,7 @@ export default function Dashboard() {
                 <Area
     type="monotone"
     dataKey="won"
+    name="Money received"
     stroke="var(--color-chart-3)"
     strokeWidth={2.4}
     fill="url(#wonFill)"
@@ -705,7 +849,7 @@ export default function Dashboard() {
           </div>
         </Panel>
 
-        <Panel title="Today's agenda" description="Your committed blocks">
+        <Panel title="Today's schedule" description="Your planned meetings and follow-ups">
           <ol className="space-y-3">
             {agenda.map((item) => <li key={item.time} className="flex gap-3">
                 <span className="numeric w-12 pt-1 text-xs font-bold text-muted-foreground">
@@ -723,7 +867,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr_1fr]">
-        <Panel title="Stage funnel" description="Live counts and weighted value">
+        <Panel title="Leads by step" description="Number of leads and expected sales at each step">
           <ul className="space-y-3">
             {stageFunnel.map((s) => <li key={s.stage}>
                 <div className="flex items-baseline justify-between text-sm">
@@ -742,7 +886,7 @@ export default function Dashboard() {
           </ul>
         </Panel>
 
-        <Panel title="Lead sources" description="Leads created this quarter" bodyClassName="px-2 pb-4">
+        <Panel title="Where leads come from" description="Leads created this quarter" bodyClassName="px-2 pb-4">
           <div className="h-[212px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={sourceSplit} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
@@ -823,10 +967,10 @@ export default function Dashboard() {
         </Panel>
 
         <Panel
-    title="Follow-ups queue"
-    description="Sorted by urgency"
+    title="Recent follow-ups"
+    description="Most important first"
     action={<Link to="/follow-ups" className="text-xs font-semibold text-primary">
-              Open queue
+              See all
             </Link>}
     bodyClassName="p-0"
   >
@@ -838,7 +982,7 @@ export default function Dashboard() {
                 </div>
                 <span className="hidden text-xs text-muted-foreground sm:block">{f.due}</span>
                 <Chip tone={statusTone(f.status)} dot>
-                  {f.status}
+                  {f.status === "Overdue" ? "Late" : f.status}
                 </Chip>
               </li>)}
           </ul>

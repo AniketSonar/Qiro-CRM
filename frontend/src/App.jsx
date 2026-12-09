@@ -26,24 +26,24 @@ import StaffSignup from "./pages/StaffSignup";
 import { AuthProvider, RequireAuth, RequireAdmin, useAuth } from "./lib/auth";
 
 const TITLES = {
-  "/": "Qiro CRM — Sales Pipeline Dashboard",
+  "/": "Qiro CRM — Sales Dashboard",
   "/leads": "Leads — Qiro CRM",
-  "/pipeline": "Pipeline board — Qiro CRM",
+  "/pipeline": "Sales progress — Qiro CRM",
   "/follow-ups": "Follow-ups — Qiro CRM",
   "/deals": "Deals — Qiro CRM",
-  "/quotations": "Quotations & Proposals — Qiro CRM",
-  "/proforma": "Proforma — Qiro CRM",
+  "/quotations": "Quotations — Qiro CRM",
+  "/proforma": "Advance invoices — Qiro CRM",
   "/customers": "Customers — Qiro CRM",
   "/contacts": "Contacts — Qiro CRM",
-  "/activities": "Activity log — Qiro CRM",
+  "/activities": "Activity — Qiro CRM",
   "/invoices": "Invoices — Qiro CRM",
-  "/target": "Target — Qiro CRM",
+  "/target": "Sales target — Qiro CRM",
   "/reports": "Reports — Qiro CRM",
   "/users": "Staff Management — Qiro CRM",
   "/notifications": "Notifications — Qiro CRM",
   "/calendar": "Calendar — Qiro CRM",
   "/profile": "My profile — Qiro CRM",
-  "/agenda": "Agenda — Qiro CRM",
+  "/agenda": "Schedule — Qiro CRM",
   "/login": "Sign in — Qiro CRM",
   "/staff-signup": "Request staff access — Qiro CRM"
 };

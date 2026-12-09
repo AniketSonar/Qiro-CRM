@@ -389,32 +389,32 @@ export function useDashboard(selectedSalesperson = null) {
 
     const kpis = [
       {
-        label: "Total Collected Revenue",
+        label: "Money received",
         value: inr(collected),
         delta: `${saleRows.length} invoices`,
         trend: "up",
         hint: "payments received"
       },
       {
-        label: "Converted Deals",
+        label: "Deals completed",
         value: String(won.length),
         delta: `${won.length} closed`,
         trend: "up",
         hint: "deals marked won"
       },
       {
-        label: "Active leads",
+        label: "Open leads",
         value: String(activeLeads),
         delta: `${unassigned} unassigned`,
         trend: "up",
         hint: `${leadRows.length} total leads`
       },
       {
-        label: "Overdue follow-ups",
+        label: "Late follow-ups",
         value: String(overdue),
         delta: `${fuRows.length} scheduled`,
         trend: overdue > 0 ? "down" : "up",
-        hint: "needs attention today"
+        hint: "need attention today"
       }
     ];
 

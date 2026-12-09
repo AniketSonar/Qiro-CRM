@@ -36,7 +36,7 @@ export const QIRO_COMPANY = {
 export const QIRO_SIGNATORY = { name: "Kavya Nandi", phone: "+91 9113882782" };
 
 export const money = (n) =>
-  Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  `Rs. ${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const fmtLong = (d) =>
   new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });

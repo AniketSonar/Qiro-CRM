@@ -29,7 +29,7 @@ export default function ProformaModal({ quotation, onClose, onConfirm, onShare }
     try {
       await onShare?.(pct);
     } catch (err) {
-      setShareError(err?.message || "Failed to share proforma invoice");
+      setShareError(err?.message || "Unable to share the advance invoice");
     } finally {
       setSharing(false);
     }
@@ -39,9 +39,9 @@ export default function ProformaModal({ quotation, onClose, onConfirm, onShare }
     <FormModal
       key={quotation?.id ?? "none"}
       open={Boolean(quotation)}
-      title="Proforma invoice"
+      title="Advance invoice (proforma)"
       description={quotation ? `Quotation #${quotation.quotation_number}` : ""}
-      submitLabel="Download proforma"
+      submitLabel="Download advance invoice"
       onClose={onClose}
       onSubmit={submit}
     >
@@ -60,7 +60,7 @@ export default function ProformaModal({ quotation, onClose, onConfirm, onShare }
             </button>
           ))}
         </div>
-        <Field label="Custom percentage (%)" hint="Share of the quotation total this proforma bills for">
+        <Field label="Custom percentage (%)" hint="Share of the quotation total to bill now">
           <Input type="number" min="1" max="100" step="0.01" value={percent} onChange={(e) => setPercent(e.target.value)} />
         </Field>
         <div className="space-y-1 rounded-lg border border-border bg-muted/10 p-3 text-xs">
@@ -75,7 +75,7 @@ export default function ProformaModal({ quotation, onClose, onConfirm, onShare }
         <div className="flex justify-end">
           <SubtleButton type="button" onClick={share} disabled={sharing}>
             <Share2 className="size-4" />
-            {sharing ? "Sharing…" : "Share proforma"}
+            {sharing ? "Sharing…" : "Share advance invoice"}
           </SubtleButton>
         </div>
       ) : null}

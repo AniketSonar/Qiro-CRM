@@ -28,18 +28,18 @@ import { Avatar } from "./ui-bits";
 import { OverdueReminder } from "./OverdueReminder";
 const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/agenda", label: "Agenda", icon: CalendarClock },
-  { to: "/pipeline", label: "Pipeline", icon: GitBranch },
+  { to: "/agenda", label: "Schedule", icon: CalendarClock },
+  { to: "/pipeline", label: "Sales progress", icon: GitBranch },
   { to: "/leads", label: "Leads", icon: Target },
-  { to: "/follow-ups", label: "Follow-up", icon: Clock, badgeKey: "followUps" },
+  { to: "/follow-ups", label: "Follow-ups", icon: Clock, badgeKey: "followUps" },
   { to: "/quotations", label: "Quotation", icon: FileText },
-  { to: "/proforma", label: "Proforma", icon: FileText, adminOnly: true },
+  { to: "/proforma", label: "Advance invoice", icon: FileText, adminOnly: true },
   { to: "/invoices", label: "Invoice", icon: Receipt },
   { to: "/customers", label: "Customers", icon: Building2 },
-  { to: "/target", label: "Target", icon: Target },
+  { to: "/target", label: "Sales target", icon: Target },
   { to: "/activities", label: "Activities", icon: CalendarCheck2 },
-  { to: "/reports", label: "Report", icon: BarChart3 },
-  { to: "/notifications", label: "Notification", icon: Bell, badgeKey: "notifications" },
+  { to: "/reports", label: "Reports", icon: BarChart3 },
+  { to: "/notifications", label: "Notifications", icon: Bell, badgeKey: "notifications" },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/users", label: "Staff Management", icon: ShieldCheck, adminOnly: true }
 ];
@@ -87,8 +87,14 @@ function Rail({ collapsed, onToggle, mobileOpen, onClose }) {
       )}
     >
       <div className="flex items-center gap-3 px-4 py-5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white p-1 shadow-sm">
+        <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-white p-1 shadow-sm">
           <img src="/qiro_logo.png" alt="QIRO" className="size-full object-contain" />
+          <span
+            title="Indian rupees"
+            className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-primary text-[9px] font-extrabold leading-none text-primary-foreground"
+          >
+            ₹
+          </span>
         </span>
         {!collapsed && <div className="min-w-0 flex-1">
             <p className="font-display text-sm font-extrabold tracking-tight">QIRO CRM</p>

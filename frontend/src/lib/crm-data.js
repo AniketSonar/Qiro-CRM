@@ -11,10 +11,10 @@ const owners = [
   { id: 5, name: "Neha Rathi", role: "Admin", initials: "NR" }
 ];
 const kpis = [
-  { label: "Open pipeline", value: currency(1845e4), delta: "+12.4%", trend: "up", hint: "vs last month" },
-  { label: "Won this month", value: currency(426e4), delta: "+8.1%", trend: "up", hint: "17 deals closed" },
-  { label: "Active leads", value: "248", delta: "+31", trend: "up", hint: "42 unassigned" },
-  { label: "Overdue follow-ups", value: "14", delta: "-6", trend: "down", hint: "needs attention today" }
+  { label: "Expected sales", value: currency(1845e4), delta: "+12.4%", trend: "up", hint: "vs last month" },
+  { label: "Sales completed", value: currency(426e4), delta: "+8.1%", trend: "up", hint: "17 deals completed" },
+  { label: "Open leads", value: "248", delta: "+31", trend: "up", hint: "42 unassigned" },
+  { label: "Late follow-ups", value: "14", delta: "-6", trend: "down", hint: "need attention today" }
 ];
 const revenueTrend = [
   { month: "Feb", won: 2.1, pipeline: 8.4 },
@@ -104,7 +104,7 @@ const agenda = [
 ];
 const notifications = [
   { id: 1, title: "Deal moved to Negotiation", body: "Sunrise Polymers \xB7 \u20B931.5L by Aarav Menon", when: "22 min ago", unread: true },
-  { id: 2, title: "Follow-up overdue", body: "Bluepeak Foods email was due yesterday 17:00", when: "1h ago", unread: true },
+  { id: 2, title: "Late follow-up", body: "Bluepeak Foods email was due yesterday at 17:00", when: "1h ago", unread: true },
   { id: 3, title: "New website lead", body: "Corepoint Health \u2014 unassigned for 2 days", when: "2h ago", unread: true },
   { id: 4, title: "Monthly target 68% reached", body: "\u20B942.6L of \u20B962.5L closed", when: "Today", unread: false },
   { id: 5, title: "Customer converted", body: "Lumen Interiors is now an active account", when: "3d ago", unread: false }

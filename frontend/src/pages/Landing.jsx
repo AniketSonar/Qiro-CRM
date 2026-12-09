@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 
 const highlights = [
   { icon: UsersRound, title: "Keep every relationship in view", detail: "Leads, follow-ups, and ownership in one workspace." },
-  { icon: BarChart3, title: "Turn activity into insight", detail: "See pipeline progress and sales performance clearly." },
-  { icon: CheckCircle2, title: "Help your team stay on track", detail: "A shared place for agendas, quotations, and targets." }
+  { icon: BarChart3, title: "Understand your sales", detail: "See sales progress and team results clearly." },
+  { icon: CheckCircle2, title: "Help your team stay on track", detail: "A shared place for schedules, quotations, and sales targets." }
 ];
 
 export default function Landing() {
@@ -13,7 +13,15 @@ export default function Landing() {
       <header className="border-b border-border bg-card/90">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <Link to="/" aria-label="Qiro CRM home" className="inline-flex items-center">
-            <img src="/qiro_full_logo.png" alt="Qiro CRM" className="h-10 w-auto object-contain" />
+            <span className="inline-flex items-center gap-2">
+              <img src="/qiro_full_logo.png" alt="Qiro CRM" className="h-10 w-auto object-contain" />
+              <span
+                title="Indian rupees"
+                className="grid size-6 place-items-center rounded-full bg-primary-soft text-xs font-extrabold text-primary"
+              >
+                ₹
+              </span>
+            </span>
           </Link>
           <nav className="flex items-center gap-2 sm:gap-3" aria-label="Staff access">
             <Link
@@ -78,7 +86,7 @@ export default function Landing() {
               </div>
               <div className="mt-5 grid grid-cols-2 gap-3">
                 {[
-                  ["Lead pipeline", "Organized"],
+                  ["Lead progress", "Organized"],
                   ["Team follow-ups", "On schedule"],
                   ["Quotations", "Connected"],
                   ["Sales reports", "Actionable"]
