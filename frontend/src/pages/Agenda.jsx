@@ -5,7 +5,7 @@ import { AppShell } from "../components/crm/AppShell";
 import { SalespersonFilter } from "../components/crm/SalespersonFilter";
 import { Chip, Panel, StatCard } from "../components/crm/ui-bits";
 import { crud, useFollowUps, useLookups } from "../lib/crm-store";
-import { filterBySalesperson, getFilterableSalespeople } from "../lib/salespeople";
+import { filterBySalesperson, getSalespeople } from "../lib/salespeople";
 import { useAuth } from "../lib/auth";
 import { FollowUpForm } from "./FollowUps";
 
@@ -87,7 +87,7 @@ export default function Agenda() {
   const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
   const [formOpen, setFormOpen] = useState(false);
   const [selectedSalespersonId, setSelectedSalespersonId] = useState("");
-  const salespeople = useMemo(() => getFilterableSalespeople(lookups.users), [lookups.users]);
+  const salespeople = useMemo(() => getSalespeople(lookups.users), [lookups.users]);
   const selectedSalesperson = salespeople.find(
     (person) => String(person.id) === selectedSalespersonId
   );
@@ -117,24 +117,22 @@ export default function Agenda() {
         year: "numeric"
       })}
       actions={
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {isAdmin && (
-            <SalespersonFilter
-              users={lookups.users}
-              value={selectedSalespersonId}
-              onChange={setSelectedSalespersonId}
-            />
-          )}
-          <button
-            type="button"
-            onClick={() => setFormOpen(true)}
-            className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
-          >
-            <Plus className="size-4" /> Add to agenda
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setFormOpen(true)}
+          className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
+        >
+          <Plus className="size-4" /> Add to agenda
+        </button>
       }
     >
+      {isAdmin && (
+        <SalespersonFilter
+          users={lookups.users}
+          value={selectedSalespersonId}
+          onChange={setSelectedSalespersonId}
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Overdue"

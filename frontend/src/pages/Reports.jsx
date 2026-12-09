@@ -20,7 +20,7 @@ import { AppShell } from "../components/crm/AppShell";
 import { SalespersonFilter } from "../components/crm/SalespersonFilter";
 import { Panel, StatCard } from "../components/crm/ui-bits";
 import { useDashboard, useLookups } from "../lib/crm-store";
-import { getFilterableSalespeople } from "../lib/salespeople";
+import { getSalespeople } from "../lib/salespeople";
 import { useAuth } from "../lib/auth";
 const pieColors = [
   "var(--color-chart-1)",
@@ -40,7 +40,7 @@ export default function Reports() {
   const { users } = useLookups();
   const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
   const [selectedSalespersonId, setSelectedSalespersonId] = useState("");
-  const salespeople = useMemo(() => getFilterableSalespeople(users), [users]);
+  const salespeople = useMemo(() => getSalespeople(users), [users]);
   const selectedSalesperson = isAdmin
     ? salespeople.find((person) => String(person.id) === selectedSalespersonId)
     : null;
@@ -105,24 +105,22 @@ export default function Reports() {
       title="Reports"
       subtitle={`${new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" })} \u00b7 manager and admin visibility`}
       actions={
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {isAdmin && (
-            <SalespersonFilter
-              users={users}
-              value={selectedSalespersonId}
-              onChange={setSelectedSalespersonId}
-            />
-          )}
-          <button
-            type="button"
-            onClick={downloadReport}
-            className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
-          >
-            <Download className="size-4" /> Download PDF
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={downloadReport}
+          className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
+        >
+          <Download className="size-4" /> Download PDF
+        </button>
       }
     >
+      {isAdmin && (
+        <SalespersonFilter
+          users={users}
+          value={selectedSalespersonId}
+          onChange={setSelectedSalespersonId}
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((item) => <StatCard key={item.label} {...item} />)}
       </div>

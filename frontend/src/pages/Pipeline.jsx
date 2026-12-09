@@ -13,7 +13,7 @@ import { SalespersonFilter } from "../components/crm/SalespersonFilter";
 import { FilterPills, SearchField } from "../components/crm/form";
 import { currency } from "../lib/crm-data";
 import { crud, invalidate, useLookups, usePipeline } from "../lib/crm-store";
-import { filterBySalesperson, getFilterableSalespeople } from "../lib/salespeople";
+import { filterBySalesperson, getSalespeople } from "../lib/salespeople";
 import { LeadForm } from "./Leads";
 import { useAuth } from "../lib/auth";
 
@@ -50,7 +50,7 @@ export default function Pipeline() {
   const [query, setQuery] = useState("");
   const [selectedSalespersonId, setSelectedSalespersonId] = useState("");
   const navigate = useNavigate();
-  const salespeople = useMemo(() => getFilterableSalespeople(users), [users]);
+  const salespeople = useMemo(() => getSalespeople(users), [users]);
   const selectedSalesperson = salespeople.find(
     (person) => String(person.id) === selectedSalespersonId
   );
@@ -96,16 +96,16 @@ export default function Pipeline() {
         </>
       }
     >
+      {String(user?.role ?? "").toUpperCase() === "ADMIN" && (
+        <SalespersonFilter
+          users={users}
+          value={selectedSalespersonId}
+          onChange={setSelectedSalespersonId}
+        />
+      )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterPills options={PIPELINE_FILTERS} value={stageFilter} onChange={setStageFilter} />
         <div className="flex flex-col gap-2 sm:flex-row">
-          {String(user?.role ?? "").toUpperCase() === "ADMIN" && (
-            <SalespersonFilter
-              users={users}
-              value={selectedSalespersonId}
-              onChange={setSelectedSalespersonId}
-            />
-          )}
           <SearchField
             value={query}
             onChange={setQuery}
