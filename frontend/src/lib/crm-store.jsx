@@ -476,6 +476,7 @@ export function useDashboard() {
       stageFunnel,
       revenueTrend,
       invoiceRevenue: collected,
+      followUpLive: followUps.live,
       sourceLive: leads.live,
       revenueLive: sales.live,
       repPerformance,
@@ -691,6 +692,7 @@ export const crud = {
     update: (id, body) => run(api.put(`/users/${id}`, body)),
     setStatus: (id, status) => run(api.patch(`/users/${id}/status`, { status })),
     setRole: (id, role) => run(api.patch(`/users/${id}/role`, { role })),
+    removeCustomerAccounts: () => run(api.del("/users/customer-accounts")),
     remove: (id) => run(api.del(`/users/${id}`))
   },
   salaries: {

@@ -331,7 +331,7 @@ function SalespersonDashboard({
   );
 }
 
-function AdminDashboard({ leads, invoiceRevenue, repRevenueShares, revenueLive }) {
+function AdminDashboard({ leads, followUps, invoiceRevenue, repRevenueShares, revenueLive, followUpLive }) {
   const { data: users, loading: usersLoading } = useUsers();
   const salespeople = users.filter((u) =>
     String(u.role ?? "").toUpperCase().replace(/\s+/g, "_") === "SALES_PERSON"
@@ -359,6 +359,12 @@ function AdminDashboard({ leads, invoiceRevenue, repRevenueShares, revenueLive }
     return [...reps.values()].filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
   }, [leads, salespeople]);
   const revenueTotal = repRevenueShares.reduce((sum, row) => sum + row.collected, 0);
+  const agendaBreakdown = [
+    { status: "Overdue", count: followUps.filter((row) => row.status === "Overdue").length },
+    { status: "Today", count: followUps.filter((row) => row.status === "Today").length },
+    { status: "Upcoming", count: followUps.filter((row) => row.status === "Upcoming").length },
+    { status: "Completed", count: followUps.filter((row) => row.status === "Done").length }
+  ];
   const pieColors = [
     "var(--color-chart-1)",
     "var(--color-chart-2)",
@@ -423,7 +429,7 @@ function AdminDashboard({ leads, invoiceRevenue, repRevenueShares, revenueLive }
           {revenueTotal > 0 ? (
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={repRevenueShares} margin={{ top: 12, right: 12, bottom: 30, left: 0 }}>
+                <BarChart data={repRevenueShares} margin={{ top: 12, right: 12, bottom: 38, left: 20 }}>
                   <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
                   <XAxis
                     dataKey="rep"
@@ -432,7 +438,8 @@ function AdminDashboard({ leads, invoiceRevenue, repRevenueShares, revenueLive }
                     interval={0}
                     angle={-20}
                     textAnchor="end"
-                    height={48}
+                    height={56}
+                    label={{ value: "Salesperson", position: "insideBottom", offset: -30, fill: "var(--color-muted-foreground)", fontSize: 11 }}
                     tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
                   />
                   <YAxis
@@ -440,7 +447,8 @@ function AdminDashboard({ leads, invoiceRevenue, repRevenueShares, revenueLive }
                     tickFormatter={(value) => `${value}%`}
                     tickLine={false}
                     axisLine={false}
-                    width={42}
+                    width={54}
+                    label={{ value: "Revenue share (%)", angle: -90, position: "insideLeft", fill: "var(--color-muted-foreground)", fontSize: 11 }}
                     tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
                   />
                   <Tooltip
@@ -462,6 +470,50 @@ function AdminDashboard({ leads, invoiceRevenue, repRevenueShares, revenueLive }
             </div>
           )}
         </Panel>
+
+        <Panel title="Agenda by schedule" description="Follow-ups grouped by status" className="xl:col-span-2">
+          {followUps.some((row) => ["Overdue", "Today", "Upcoming", "Done"].includes(row.status)) ? (
+            <div className="h-[280px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={agendaBreakdown} margin={{ top: 12, right: 16, bottom: 4, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="status"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tickLine={false}
+                    axisLine={false}
+                    width={36}
+                    tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <Tooltip
+                    formatter={(value) => [`${value} follow-ups`, "Agenda"]}
+                    cursor={{ fill: "var(--color-muted)" }}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-card)",
+                      fontSize: 12
+                    }}
+                  />
+                  <Bar dataKey="count" name="Follow-ups" radius={[8, 8, 0, 0]} barSize={42}>
+                    {agendaBreakdown.map((row, index) => (
+                      <Cell key={row.status} fill={pieColors[index % pieColors.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[280px] place-items-center text-sm text-muted-foreground">
+              {followUpLive ? "No agenda items yet." : "Agenda data is unavailable."}
+            </div>
+          )}
+        </Panel>
       </div>
     </div>
   );
@@ -479,7 +531,8 @@ export default function Dashboard() {
     revenueLive,
     stageFunnel,
     invoiceRevenue,
-    repRevenueShares
+    repRevenueShares,
+    followUpLive
   } = useDashboard();
   const { data: activities } = useActivities();
   const { agenda } = useAgenda();
@@ -513,9 +566,11 @@ export default function Dashboard() {
       ) : isAdmin ? (
         <AdminDashboard
           leads={leads}
+          followUps={followUps}
           invoiceRevenue={invoiceRevenue}
           repRevenueShares={repRevenueShares}
           revenueLive={revenueLive}
+          followUpLive={followUpLive}
         />
       ) : <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

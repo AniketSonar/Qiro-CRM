@@ -8,7 +8,8 @@ const {
     updateUser,
     updateUserStatus,
     updateUserRole,
-    deleteUser
+    deleteUser,
+    deleteCustomerAccounts
 } = require("../controllers/userController");
 
 const authenticate = require("../middleware/authMiddleware");
@@ -65,6 +66,13 @@ router.patch(
     authenticate,
     authorize("ADMIN"),
     updateUserRole
+);
+
+router.delete(
+    "/customer-accounts",
+    authenticate,
+    authorize("ADMIN"),
+    deleteCustomerAccounts
 );
 
 router.delete(
