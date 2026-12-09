@@ -145,7 +145,7 @@ function CompleteForm({ open, row, outcomes, onClose }) {
   );
 }
 
-function InlineFollowUpInfo({ row, lead }) {
+function InlineFollowUpInfo({ row, lead, history }) {
   const raw = lead ?? row.raw ?? {};
   const fields = [
     { label: "Email", value: raw.email || "—", icon: Mail },
@@ -176,6 +176,25 @@ function InlineFollowUpInfo({ row, lead }) {
         <p><span className="font-semibold">Due:</span> {row.due}</p>
         <p><span className="font-semibold">Notes:</span> {row.note}</p>
       </div>
+      {history.length > 1 ? (
+        <div className="mt-4 border-t border-border pt-4">
+          <h3 className="mb-3 text-sm font-bold">Past follow-ups</h3>
+          <ol className="space-y-3">
+            {history.filter((item) => item.id !== row.id).map((item) => (
+              <li key={item.id} className="rounded-xl border border-border bg-card px-4 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{item.channel}</span>
+                  <span className="text-sm text-muted-foreground">{item.due}</span>
+                  <Chip tone={statusTone(item.status)} dot>{item.status}</Chip>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {item.note}{item.outcome !== "—" ? ` · Outcome: ${item.outcome}` : ""}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -190,15 +209,45 @@ export default function FollowUps() {
   const [pill, setPill] = useState(pills[0]);
   const [query, setQuery] = useState("");
 
-  const count = (s) => followUps.filter((f) => f.status === s).length;
+  const groupedFollowUps = useMemo(() => {
+    const groups = new Map();
+    followUps.forEach((followUp) => {
+      const raw = followUp.raw ?? {};
+      const groupId = followUp.leadId
+        ? `lead:${followUp.leadId}`
+        : raw.contact_id
+          ? `contact:${raw.contact_id}`
+          : `follow-up:${followUp.id}`;
+      const group = groups.get(groupId) ?? [];
+      group.push(followUp);
+      groups.set(groupId, group);
+    });
+
+    return [...groups.values()].map((history) => {
+      history.sort((a, b) => {
+        const aTime = new Date(a.raw?.updated_at || a.raw?.created_at || a.raw?.scheduled_at).getTime();
+        const bTime = new Date(b.raw?.updated_at || b.raw?.created_at || b.raw?.scheduled_at).getTime();
+        return bTime - aTime;
+      });
+      return { ...history[0], history };
+    });
+  }, [followUps]);
+
+  const count = (status) => groupedFollowUps.filter((followUp) => followUp.status === status).length;
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return followUps.filter((f) => {
-      const matchQ = !q || [f.lead, f.note, f.owner, f.channel].join(" ").toLowerCase().includes(q);
+    return groupedFollowUps.filter((f) => {
+      const searchableHistory = f.history
+        .flatMap((item) => [item.note, item.outcome, item.channel])
+        .join(" ");
+      const matchQ = !q || [f.lead, f.note, f.owner, f.channel, searchableHistory]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
       return matchQ && (pill === "All" || f.status === pill);
     });
-  }, [followUps, query, pill]);
+  }, [groupedFollowUps, query, pill]);
 
   const sel = useSelection(rows.map((f) => f.id));
   const assignable = (lookups.users ?? []).filter((u) =>
@@ -213,7 +262,7 @@ export default function FollowUps() {
   return (
     <AppShell
       title="Follow up"
-      subtitle={`Step 2 · ${count("Overdue")} overdue of ${followUps.length} scheduled`}
+      subtitle={`Step 2 · ${count("Overdue")} overdue · ${groupedFollowUps.length} leads, ${followUps.length} records`}
       actions={
         <>
           <GhostButton onClick={() => setPill("Overdue")}>Show overdue</GhostButton>
@@ -298,7 +347,21 @@ export default function FollowUps() {
                       <span className="grid size-7 place-items-center rounded-lg bg-accent text-accent-foreground">
                         <Icon className="size-3.5" />
                       </span>
-                      {f.channel}
+                      <button
+                        type="button"
+                        className="font-medium hover:text-primary hover:underline"
+                        aria-expanded={expandedFollowUp === f.id}
+                        aria-label={`View ${f.lead}'s follow-up history`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setExpandedFollowUp((current) => (current === f.id ? null : f.id));
+                        }}
+                      >
+                        {f.channel}
+                      </button>
+                      {f.history.length > 1 ? (
+                        <span className="text-xs text-muted-foreground">{f.history.length} records</span>
+                      ) : null}
                     </span>
                   </Td>
                   <Td className="text-muted-foreground">{f.note}</Td>
@@ -326,7 +389,11 @@ export default function FollowUps() {
                 {expandedFollowUp === f.id ? (
                   <tr key={`${f.id}-follow-up-info`}>
                     <td colSpan={7} className="p-0">
-                      <InlineFollowUpInfo row={f} lead={leadForFollowUp(f)} />
+                      <InlineFollowUpInfo
+                        row={f}
+                        lead={leadForFollowUp(f)}
+                        history={f.history}
+                      />
                     </td>
                   </tr>
                 ) : null}
