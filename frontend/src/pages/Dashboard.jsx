@@ -331,10 +331,31 @@ function SalespersonDashboard({
   );
 }
 
-function AdminDashboard({ leads, followUps, invoiceRevenue, repRevenueShares, revenueLive, followUpLive }) {
+function AdminDashboard({ leads, followUps, sales, periodDays, revenueLive, followUpLive }) {
   const { data: users, loading: usersLoading } = useUsers();
   const salespeople = users.filter((u) =>
     String(u.role ?? "").toUpperCase().replace(/\s+/g, "_") === "SALES_PERSON"
+  );
+  const periodBounds = useMemo(() => {
+    const end = new Date();
+    end.setHours(23, 59, 59, 999);
+    const start = new Date(end);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - periodDays + 1);
+    return { start, end };
+  }, [periodDays]);
+  const isInPeriod = (value) => {
+    if (!value) return false;
+    const date = new Date(value);
+    return !Number.isNaN(date.getTime()) && date >= periodBounds.start && date <= periodBounds.end;
+  };
+  const periodSales = useMemo(
+    () => sales.filter((sale) => isInPeriod(sale.raw.sale_date || sale.raw.created_at)),
+    [sales, periodBounds]
+  );
+  const periodFollowUps = useMemo(
+    () => followUps.filter((row) => isInPeriod(row.raw.created_at || row.raw.scheduled_at)),
+    [followUps, periodBounds]
   );
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
@@ -352,18 +373,37 @@ function AdminDashboard({ leads, followUps, invoiceRevenue, repRevenueShares, re
       salespeople.map((person) => [person.name.trim().toLowerCase(), { rep: person.name, count: 0 }])
     );
     leads.forEach((lead) => {
-      if (lead.stage !== "Deal done" || !lead.owner || lead.owner === "Unassigned") return;
+      if (
+        lead.stage !== "Deal done" ||
+        !lead.owner ||
+        lead.owner === "Unassigned" ||
+        !isInPeriod(lead.raw.converted_at || lead.raw.updated_at || lead.raw.created_at)
+      ) return;
       const key = lead.owner.trim().toLowerCase();
       if (reps.has(key)) reps.get(key).count += 1;
     });
     return [...reps.values()].filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
-  }, [leads, salespeople]);
-  const revenueTotal = repRevenueShares.reduce((sum, row) => sum + row.collected, 0);
+  }, [leads, salespeople, periodBounds]);
+  const periodRevenueByRep = useMemo(() => {
+    const byRep = new Map();
+    periodSales.forEach((sale) => {
+      const row = byRep.get(sale.owner) ?? { rep: sale.owner, collected: 0 };
+      row.collected += sale.amountPaid;
+      byRep.set(sale.owner, row);
+    });
+    const total = [...byRep.values()].reduce((sum, row) => sum + row.collected, 0);
+    return [...byRep.values()]
+      .filter((row) => row.collected > 0)
+      .map((row) => ({ ...row, percent: total > 0 ? (row.collected / total) * 100 : 0 }))
+      .sort((a, b) => b.percent - a.percent);
+  }, [periodSales]);
+  const invoiceRevenue = periodSales.reduce((sum, sale) => sum + sale.amountPaid, 0);
+  const revenueTotal = periodRevenueByRep.reduce((sum, row) => sum + row.collected, 0);
   const agendaBreakdown = [
-    { status: "Overdue", count: followUps.filter((row) => row.status === "Overdue").length },
-    { status: "Today", count: followUps.filter((row) => row.status === "Today").length },
-    { status: "Upcoming", count: followUps.filter((row) => row.status === "Upcoming").length },
-    { status: "Completed", count: followUps.filter((row) => row.status === "Done").length }
+    { status: "Overdue", count: periodFollowUps.filter((row) => row.status === "Overdue").length },
+    { status: "Today", count: periodFollowUps.filter((row) => row.status === "Today").length },
+    { status: "Upcoming", count: periodFollowUps.filter((row) => row.status === "Upcoming").length },
+    { status: "Completed", count: periodFollowUps.filter((row) => row.status === "Done").length }
   ];
   const pieColors = [
     "var(--color-chart-1)",
@@ -376,7 +416,7 @@ function AdminDashboard({ leads, followUps, invoiceRevenue, repRevenueShares, re
     { label: "Total Salespersons", value: usersLoading ? "…" : String(salespeople.length), hint: "sales team members" },
     { label: "Today's Leads", value: String(todayLeads), hint: "created today" },
     { label: "Active Leads", value: String(activeLeads), hint: "open pipeline" },
-    { label: "Invoice Revenue", value: currency(invoiceRevenue), hint: "collected payments" }
+    { label: "Invoice Revenue", value: currency(invoiceRevenue), hint: `collected in last ${periodDays} days` }
   ];
 
   return (
@@ -386,7 +426,7 @@ function AdminDashboard({ leads, followUps, invoiceRevenue, repRevenueShares, re
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Completed leads by salesperson" description="Share of converted leads by owner">
+        <Panel title="Completed leads by salesperson" description={`Completed in the last ${periodDays} days`}>
           {completedLeadBreakdown.length > 0 ? (
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -425,11 +465,11 @@ function AdminDashboard({ leads, followUps, invoiceRevenue, repRevenueShares, re
           )}
         </Panel>
 
-        <Panel title="Invoice revenue by salesperson" description="Share of collected invoice revenue">
+        <Panel title="Invoice revenue by salesperson" description={`Share of collected revenue in the last ${periodDays} days`}>
           {revenueTotal > 0 ? (
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={repRevenueShares} margin={{ top: 12, right: 12, bottom: 38, left: 20 }}>
+                <BarChart data={periodRevenueByRep} margin={{ top: 12, right: 12, bottom: 38, left: 20 }}>
                   <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
                   <XAxis
                     dataKey="rep"
@@ -471,8 +511,8 @@ function AdminDashboard({ leads, followUps, invoiceRevenue, repRevenueShares, re
           )}
         </Panel>
 
-        <Panel title="Agenda by schedule" description="Follow-ups grouped by status" className="xl:col-span-2">
-          {followUps.some((row) => ["Overdue", "Today", "Upcoming", "Done"].includes(row.status)) ? (
+        <Panel title="Agenda by schedule" description={`Follow-ups created in the last ${periodDays} days`} className="xl:col-span-2">
+          {periodFollowUps.length > 0 ? (
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={agendaBreakdown} margin={{ top: 12, right: 16, bottom: 4, left: 0 }}>
@@ -510,7 +550,7 @@ function AdminDashboard({ leads, followUps, invoiceRevenue, repRevenueShares, re
             </div>
           ) : (
             <div className="grid h-[280px] place-items-center text-sm text-muted-foreground">
-              {followUpLive ? "No agenda items yet." : "Agenda data is unavailable."}
+              {followUpLive ? `No agenda items in the last ${periodDays} days.` : "Agenda data is unavailable."}
             </div>
           )}
         </Panel>
@@ -530,14 +570,14 @@ export default function Dashboard() {
     sourceLive,
     revenueLive,
     stageFunnel,
-    invoiceRevenue,
-    repRevenueShares,
+    sales,
     followUpLive
   } = useDashboard();
   const { data: activities } = useActivities();
   const { agenda } = useAgenda();
   const isSalesPerson = String(user?.role ?? "").toUpperCase() === "SALES_PERSON";
   const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
+  const [periodDays, setPeriodDays] = useState(30);
 
   const maxSource = Math.max(0, ...sourceSplit.map((s) => s.value));
   const topStageCount = stageFunnel[0]?.count ?? 1;
@@ -546,14 +586,34 @@ export default function Dashboard() {
     subtitle={isSalesPerson
       ? "Your targets, leads, and quotation activity"
       : `${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${followUps.filter((f) => f.status === "Today" || f.status === "Overdue").length} follow-ups need you today`}
-    actions={<>
-          <Link
-      to="/pipeline"
-      className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
-    >
-            Open pipeline <ArrowRight className="size-4" />
-          </Link>
-        </>}
+    actions={
+      <div className="flex flex-wrap items-center gap-2">
+        {isAdmin && (
+          <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1" role="group" aria-label="Dashboard date range">
+            <span className="px-2 text-xs text-muted-foreground">Last</span>
+            {[30, 60, 90].map((days) => (
+              <button
+                key={days}
+                type="button"
+                aria-pressed={periodDays === days}
+                onClick={() => setPeriodDays(days)}
+                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                  periodDays === days ? "brand-surface text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                {days} days
+              </button>
+            ))}
+          </div>
+        )}
+        <Link
+          to="/pipeline"
+          className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
+        >
+          Open pipeline <ArrowRight className="size-4" />
+        </Link>
+      </div>
+    }
   >
       {isSalesPerson ? (
         <SalespersonDashboard
@@ -567,8 +627,8 @@ export default function Dashboard() {
         <AdminDashboard
           leads={leads}
           followUps={followUps}
-          invoiceRevenue={invoiceRevenue}
-          repRevenueShares={repRevenueShares}
+          sales={sales}
+          periodDays={periodDays}
           revenueLive={revenueLive}
           followUpLive={followUpLive}
         />

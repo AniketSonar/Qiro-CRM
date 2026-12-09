@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, getStoredUser } from "./api";
 import * as demo from "./crm-data";
+import { filterBySalesperson } from "./salespeople";
 
 /* ---------- helpers ---------- */
 
@@ -352,17 +353,20 @@ const inr = (n) =>
     maximumFractionDigits: 0
   }).format(n);
 
-export function useDashboard() {
+export function useDashboard(selectedSalesperson = null) {
   const leads = useLeads();
   const deals = useDeals();
   const followUps = useFollowUps();
   const sales = useSales();
 
   return useMemo(() => {
-    const leadRows = leads.data;
-    const dealRows = deals.data;
-    const fuRows = followUps.data;
-    const saleRows = sales.data.filter((sale) => sale.status !== "Refunded");
+    const leadRows = filterBySalesperson(leads.data, selectedSalesperson);
+    const dealRows = filterBySalesperson(deals.data, selectedSalesperson);
+    const fuRows = filterBySalesperson(followUps.data, selectedSalesperson);
+    const saleRows = filterBySalesperson(
+      sales.data.filter((sale) => sale.status !== "Refunded"),
+      selectedSalesperson
+    );
 
     const open = dealRows.filter((d) => d.stage !== "Deal done" && d.stage !== "Lost");
     const won = dealRows.filter((d) => d.stage === "Deal done");
@@ -471,6 +475,7 @@ export function useDashboard() {
       leads: leadRows,
       deals: dealRows,
       followUps: fuRows,
+      sales: saleRows,
       kpis,
       sourceSplit,
       stageFunnel,
@@ -482,7 +487,7 @@ export function useDashboard() {
       repPerformance,
       repRevenueShares
     };
-  }, [leads, deals, followUps, sales]);
+  }, [leads, deals, followUps, sales, selectedSalesperson]);
 }
 
 export function usePipeline() {

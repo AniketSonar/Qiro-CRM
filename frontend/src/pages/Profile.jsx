@@ -25,7 +25,7 @@ function CompensationSnapshot() {
     <div className="grid gap-4 sm:grid-cols-3">
       <StatCard label="Net Base Salary" value="—" hint="Not configured yet" />
       <StatCard label="Target" value="—" />
-      <StatCard label="Bonus" value="—" />
+      <StatCard label="Incentive" value="—" />
     </div>
   );
   const comp = p.target?.completionRate || 0;
@@ -43,7 +43,7 @@ function CompensationSnapshot() {
         <StatCard
           label="Projected Payout"
           value={currency(p.totalProjectedPayout || 0)}
-          delta={p.target?.earnedBonus > 0 ? `+${currency(p.target.earnedBonus)} bonus` : "Base only"}
+          delta={p.target?.earnedBonus > 0 ? `+${currency(p.target.earnedBonus)} incentive` : "Base only"}
           trend="up"
         />
       </div>

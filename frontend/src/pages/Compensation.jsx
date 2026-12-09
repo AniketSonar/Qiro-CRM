@@ -38,7 +38,7 @@ function SalaryModal({ open, profile, onClose }) {
       deductions: Number(body.deductions) || 0,
       target_amount: Number(body.target_amount) || 0,
       incentive_percent: Number(body.incentive_percent) || 0,
-      bonus: Number(body.bonus) || 0
+      bonus: Number(body.fixed_incentive) || 0
     });
   };
 
@@ -47,7 +47,7 @@ function SalaryModal({ open, profile, onClose }) {
       open={open}
       wide
       title={`Set Salary & Target \u2014 ${user.name}`}
-      description="Admin configuration for base compensation, monthly targets and IT performance bonus."
+      description="Admin configuration for base compensation, monthly targets and IT performance incentives."
       submitLabel="Save Compensation"
       onClose={onClose}
       onSubmit={submit}
@@ -98,10 +98,10 @@ function SalaryModal({ open, profile, onClose }) {
             />
           </Field>
 
-          <Field label="Fixed Guaranteed Bonus (₹)">
+          <Field label="Fixed Guaranteed Incentive (₹)">
             <Input
               type="number"
-              name="bonus"
+              name="fixed_incentive"
               defaultValue={salary.fixedBonus}
               min="0"
               step="1000"
@@ -110,7 +110,7 @@ function SalaryModal({ open, profile, onClose }) {
           </Field>
 
           <div className="sm:col-span-2 border-b border-border pb-2 pt-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Monthly Target & IT Performance Bonus</h4>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Monthly Target & IT Performance Incentive</h4>
           </div>
 
           <Field label="Monthly Target (₹)" required>
@@ -125,7 +125,7 @@ function SalaryModal({ open, profile, onClose }) {
             />
           </Field>
 
-          <Field label="Performance Bonus (% on achieving 100%+)" required>
+          <Field label="Performance Incentive (% on achieving 100%+)" required>
             <Input
               type="number"
               name="incentive_percent"
@@ -140,10 +140,10 @@ function SalaryModal({ open, profile, onClose }) {
         </div>
 
         <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground space-y-1">
-          <p className="font-semibold text-foreground">IT Standard Commission & Bonus Policy:</p>
-          <p>• 100% \u2013 120% target achieved: 100% of declared bonus % added directly to salary.</p>
-          <p>• &gt; 120% overachievement: Accelerator tier (+2.5% premium bonus rate applied to surplus sales).</p>
-          <p>• &lt; 80% completion: Baseline target threshold not reached; no performance bonus paid.</p>
+          <p className="font-semibold text-foreground">IT Standard Commission & Incentive Policy:</p>
+          <p>• 100% \u2013 120% target achieved: 100% of declared incentive % added directly to salary.</p>
+          <p>• &gt; 120% overachievement: Accelerator tier (+2.5% premium incentive rate applied to surplus sales).</p>
+          <p>• &lt; 80% completion: Baseline target threshold not reached; no performance incentive paid.</p>
         </div>
       </div>
     </FormModal>
@@ -178,23 +178,23 @@ export default function Compensation() {
         totalTarget: 0,
         totalAchieved: 0,
         avgCompletion: 0,
-        totalBonus: 0
+        totalIncentive: 0
       };
     }
     let totalPayroll = 0;
     let totalTarget = 0;
     let totalAchieved = 0;
-    let totalBonus = 0;
+    let totalIncentive = 0;
 
     adminProfiles.forEach((p) => {
       totalPayroll += p.totalProjectedPayout || 0;
       totalTarget += p.target?.targetAmount || 0;
       totalAchieved += p.target?.achievedSales || 0;
-      totalBonus += p.target?.earnedBonus || 0;
+      totalIncentive += p.target?.earnedBonus || 0;
     });
 
     const avgCompletion = totalTarget > 0 ? Math.round((totalAchieved / totalTarget) * 100) : 0;
-    return { totalPayroll, totalTarget, totalAchieved, avgCompletion, totalBonus };
+    return { totalPayroll, totalTarget, totalAchieved, avgCompletion, totalIncentive };
   }, [adminProfiles]);
 
   if (!isAdmin) {
@@ -206,7 +206,7 @@ export default function Compensation() {
     return (
       <AppShell
         title="My Salary & Target"
-        subtitle="Transparent view of your monthly base compensation, live sales target, and earned bonus."
+        subtitle="Transparent view of your monthly base compensation, live sales target, and earned incentive."
       >
         {myLoading ? (
           <div className="py-12 text-center text-sm text-muted-foreground">Loading your compensation details\u2026</div>
@@ -236,15 +236,15 @@ export default function Compensation() {
               <StatCard
                 label="Total Projected Payout"
                 value={currency(p.totalProjectedPayout)}
-                delta={p.target.earnedBonus > 0 ? `+${currency(p.target.earnedBonus)} bonus` : "Base only"}
+                delta={p.target.earnedBonus > 0 ? `+${currency(p.target.earnedBonus)} incentive` : "Base only"}
                 trend="up"
-                hint="Net Salary + Performance Bonus"
+                hint="Net Salary + Performance Incentive"
               />
             </div>
 
             {/* TARGET PROGRESS CARD */}
             <Panel
-              title="Target Achievement & IT Performance Bonus Tracker"
+              title="Target Achievement & IT Performance Incentive Tracker"
               description={`Progress for ${new Date().toLocaleString("en-IN", { month: "long", year: "numeric" })}`}
             >
               <div className="space-y-5">
@@ -270,7 +270,7 @@ export default function Compensation() {
                   </div>
 
                   <div className="text-right sm:text-right">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Earned Bonus</p>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Earned Incentive</p>
                     <p className="text-2xl font-bold font-display text-emerald-600">
                       +{currency(p.target.earnedBonus)}
                     </p>
@@ -302,20 +302,20 @@ export default function Compensation() {
                   </div>
                 </div>
 
-                {/* BONUS DETAILS BANNER */}
+                {/* INCENTIVE DETAILS BANNER */}
                 <div className="rounded-xl border border-border bg-muted/20 p-4 grid gap-3 sm:grid-cols-3">
                   <div>
                     <span className="text-xs text-muted-foreground">Target Incentive Rate</span>
                     <p className="text-sm font-bold text-foreground mt-0.5">{p.target.incentivePercent}%</p>
                   </div>
                   <div>
-                    <span className="text-xs text-muted-foreground">Bonus Eligibility</span>
+                    <span className="text-xs text-muted-foreground">Incentive Eligibility</span>
                     <p className="text-sm font-bold text-foreground mt-0.5">
                       {isTargetAchieved ? "100% Eligible (Added to Salary)" : completion >= 80 ? "50% Partial Tier" : "Need \u226580% to qualify"}
                     </p>
                   </div>
                   <div>
-                    <span className="text-xs text-muted-foreground">Bonus Amount Added</span>
+                    <span className="text-xs text-muted-foreground">Incentive Amount Added</span>
                     <p className="text-sm font-bold text-emerald-600 mt-0.5">
                       {currency(p.target.earnedBonus)}
                     </p>
@@ -347,24 +347,24 @@ export default function Compensation() {
                 </dl>
               </Panel>
 
-              <Panel title="IT Bonus & Incentive Policy" description="How your sales bonus is calculated">
+              <Panel title="IT Incentive Policy" description="How your sales incentive is calculated">
                 <ul className="space-y-3 text-xs text-muted-foreground">
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="size-4 shrink-0 text-emerald-500 mt-0.5" />
                     <span>
-                      <strong className="text-foreground">100% Target Met:</strong> Your declared bonus rate ({p.target.incentivePercent}%) is unlocked and added directly to your monthly payout.
+                      <strong className="text-foreground">100% Target Met:</strong> Your declared incentive rate ({p.target.incentivePercent}%) is unlocked and added directly to your monthly payout.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Zap className="size-4 shrink-0 text-amber-500 mt-0.5" />
                     <span>
-                      <strong className="text-foreground">120%+ Accelerator Tier:</strong> For every rupee closed beyond 120% of your target, an extra 2.5% accelerator bonus is added.
+                      <strong className="text-foreground">120%+ Accelerator Tier:</strong> For every rupee closed beyond 120% of your target, an extra 2.5% accelerator incentive is added.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <AlertCircle className="size-4 shrink-0 text-muted-foreground mt-0.5" />
                     <span>
-                      <strong className="text-foreground">Security & Integrity:</strong> Salary and bonus allocations are strictly managed and locked by administration.
+                      <strong className="text-foreground">Security & Integrity:</strong> Salary and incentive allocations are strictly managed and locked by administration.
                     </span>
                   </li>
                 </ul>
@@ -380,7 +380,7 @@ export default function Compensation() {
   return (
     <AppShell
       title="Compensation & Sales Targets"
-      subtitle={`${filteredProfiles.length} active salespersons \u00b7 Declare salaries, assign monthly targets and configure IT performance bonus.`}
+      subtitle={`${filteredProfiles.length} active salespersons \u00b7 Declare salaries, assign monthly targets and configure IT performance incentives.`}
       actions={
         <GhostButton onClick={() => setQuery("")}>Clear filter</GhostButton>
       }
@@ -390,7 +390,7 @@ export default function Compensation() {
         <StatCard
           label="Total Monthly Payroll"
           value={currency(stats.totalPayroll)}
-          hint="Net base salaries + bonuses"
+          hint="Net base salaries + incentives"
         />
         <StatCard
           label="Total Team Target"
@@ -405,8 +405,8 @@ export default function Compensation() {
           hint="Across all sales reps"
         />
         <StatCard
-          label="Total Bonuses Unlocked"
-          value={currency(stats.totalBonus)}
+          label="Total Incentives Unlocked"
+          value={currency(stats.totalIncentive)}
           trend="up"
           hint="Earned from target completion"
         />
@@ -428,7 +428,7 @@ export default function Compensation() {
             <Th>Monthly Target</Th>
             <Th>Achieved Sales</Th>
             <Th>Progress & Status</Th>
-            <Th>Bonus % & Earned</Th>
+            <Th>Incentive % & Earned</Th>
             <Th>Projected Payout</Th>
             <Th>Action</Th>
           </tr>
