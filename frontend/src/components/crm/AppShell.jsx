@@ -10,7 +10,7 @@ import {
   Plus,
   Clock,
   Building2,
-  Receipt,
+  IndianRupee,
   CalendarCheck2,
   BarChart3,
   ShieldCheck,
@@ -34,7 +34,7 @@ const navItems = [
   { to: "/follow-ups", label: "Follow-ups", icon: Clock, badgeKey: "followUps" },
   { to: "/quotations", label: "Quotation", icon: FileText },
   { to: "/proforma", label: "Advance invoice", icon: FileText, adminOnly: true },
-  { to: "/invoices", label: "Invoice", icon: Receipt },
+  { to: "/invoices", label: "Invoice", icon: IndianRupee },
   { to: "/customers", label: "Customers", icon: Building2 },
   { to: "/target", label: "Sales target", icon: Target },
   { to: "/activities", label: "Activities", icon: CalendarCheck2 },
@@ -87,14 +87,8 @@ function Rail({ collapsed, onToggle, mobileOpen, onClose }) {
       )}
     >
       <div className="flex items-center gap-3 px-4 py-5">
-        <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-white p-1 shadow-sm">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white p-1 shadow-sm">
           <img src="/qiro_logo.png" alt="QIRO" className="size-full object-contain" />
-          <span
-            title="Indian rupees"
-            className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-primary text-[9px] font-extrabold leading-none text-primary-foreground"
-          >
-            ₹
-          </span>
         </span>
         {!collapsed && <div className="min-w-0 flex-1">
             <p className="font-display text-sm font-extrabold tracking-tight">QIRO CRM</p>

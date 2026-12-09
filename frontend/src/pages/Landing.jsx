@@ -13,15 +13,7 @@ export default function Landing() {
       <header className="border-b border-border bg-card/90">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <Link to="/" aria-label="Qiro CRM home" className="inline-flex items-center">
-            <span className="inline-flex items-center gap-2">
-              <img src="/qiro_full_logo.png" alt="Qiro CRM" className="h-10 w-auto object-contain" />
-              <span
-                title="Indian rupees"
-                className="grid size-6 place-items-center rounded-full bg-primary-soft text-xs font-extrabold text-primary"
-              >
-                ₹
-              </span>
-            </span>
+            <img src="/qiro_full_logo.png" alt="Qiro CRM" className="h-10 w-auto object-contain" />
           </Link>
           <nav className="flex items-center gap-2 sm:gap-3" aria-label="Staff access">
             <Link
