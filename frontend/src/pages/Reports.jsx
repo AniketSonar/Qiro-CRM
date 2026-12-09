@@ -14,9 +14,8 @@ import {
   YAxis
 } from "recharts";
 import { Download } from "lucide-react";
-import { AppShell, GhostButton } from "../components/crm/AppShell";
+import { AppShell } from "../components/crm/AppShell";
 import { Panel, StatCard } from "../components/crm/ui-bits";
-import { currency } from "../lib/crm-data";
 import { useDashboard } from "../lib/crm-store";
 const pieColors = [
   "var(--color-chart-1)",
@@ -32,26 +31,45 @@ const tooltipStyle = {
   fontSize: 12
 };
 export default function Reports() {
-  const { repPerformance, revenueTrend, sourceSplit, stageFunnel } = useDashboard();
+  const { kpis, repPerformance, revenueTrend, sourceSplit, stageFunnel } = useDashboard();
+  const downloadReport = () => {
+    const rows = [
+      ["Metric", "Name", "Value", "Detail"],
+      ...kpis.map((item) => ["Summary", item.label, item.value, item.delta]),
+      ...repPerformance.map((item) => ["Collected revenue by rep", item.rep, item.collected, "₹ lakh"]),
+      ...revenueTrend.map((item) => ["Monthly revenue", item.month, item.won, "₹ lakh collected"]),
+      ...sourceSplit.map((item) => ["Lead source mix", item.source, item.value, "leads"]),
+      ...stageFunnel.map((item) => ["Conversion by stage", item.stage, item.count, "leads"])
+    ];
+    const csv = rows
+      .map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "qiro-crm-report.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   return <AppShell
     title="Reports"
     subtitle={`${new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" })} \u00b7 manager and admin visibility`}
     actions={<>
-          <GhostButton>Last 6 months</GhostButton>
-          <button className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground">
-            <Download className="size-4" /> Download PDF
+          <button
+            type="button"
+            onClick={downloadReport}
+            className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground"
+          >
+            <Download className="size-4" /> Download Report
           </button>
         </>}
   >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Lead → deal rate" value="28.4%" delta="+3.1pt" trend="up" hint="vs last quarter" />
-        <StatCard label="Deal → win rate" value="41.2%" delta="+1.8pt" trend="up" />
-        <StatCard label="Revenue per rep" value={currency(1065e3)} delta="+9.6%" trend="up" />
-        <StatCard label="Lost to price" value="34%" delta="+5pt" trend="down" hint="top loss reason" />
+        {kpis.map((item) => <StatCard key={item.label} {...item} />)}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <Panel title="Rep performance vs target" description="₹ lakh closed this quarter" bodyClassName="px-2">
+        <Panel title="Collected revenue by rep" description="₹ lakh in payments received" bodyClassName="px-2">
           <div className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={repPerformance} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -59,9 +77,7 @@ export default function Reports() {
                 <XAxis dataKey="rep" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
                 <YAxis tickLine={false} axisLine={false} width={30} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
                 <Tooltip cursor={{ fill: "var(--color-muted)" }} contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="target" name="Target" radius={[8, 8, 0, 0]} fill="var(--color-muted)" barSize={20} />
-                <Bar dataKey="won" name="Closed" radius={[8, 8, 0, 0]} fill="var(--color-chart-1)" barSize={20} />
+                <Bar dataKey="collected" name="Collected" radius={[8, 8, 0, 0]} fill="var(--color-chart-1)" barSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -92,7 +108,7 @@ export default function Reports() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-        <Panel title="Won revenue trend" description="₹ crore per month" bodyClassName="px-2">
+        <Panel title="Collected revenue trend" description="₹ lakh per month" bodyClassName="px-2">
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -100,7 +116,7 @@ export default function Reports() {
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
                 <YAxis tickLine={false} axisLine={false} width={30} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Line type="monotone" dataKey="won" stroke="var(--color-chart-3)" strokeWidth={2.6} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="won" name="Collected" stroke="var(--color-chart-3)" strokeWidth={2.6} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>

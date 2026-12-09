@@ -37,7 +37,6 @@ const STATUSES = [
   "CONVERTED",
   "LOST"
 ];
-const ENGAGEMENT_STATUSES = ["LEAD_PROGRESS", "QUOTED", "INTERESTED", "NOT_INTERESTED"];
 
 const filters = ["All leads", "Unassigned", "New", "Qualified", "Deal done", "Lost"];
 
@@ -45,16 +44,18 @@ const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export function LeadForm({ open, mode, lead, users, sources, defaultStatus, currentUser, onClose }) {
   const raw = lead?.raw ?? {};
+  const [sourceId, setSourceId] = useState(String(raw.source_id ?? ""));
+  useEffect(() => {
+    setSourceId(String(raw.source_id ?? ""));
+  }, [raw.source_id, open]);
   const initialStatus = raw.status ?? defaultStatus ?? "NEW";
-  const initialOwner =
-    raw.assigned_to ??
-    (mode === "create" && String(currentUser?.role).toUpperCase() === "SALES_PERSON"
-      ? currentUser.id
-      : "");
+  const isAdmin = String(currentUser?.role ?? "").toUpperCase().replace(/\s+/g, "_") === "ADMIN";
+  const selectedSource = sources.find((source) => String(source.id) === sourceId);
+  const sourceName = selectedSource?.name ?? selectedSource?.source_name ?? "";
+  const needsMiddlemanName = /^(middleman|referral)$/i.test(sourceName.trim());
 
   const submit = async (fd) => {
     const body = formValues(fd);
-    if (body.amount) body.amount = Number(body.amount);
     if (body.source_id) body.source_id = Number(body.source_id);
     if (body.assigned_to) body.assigned_to = Number(body.assigned_to);
     if (mode === "edit") await crud.leads.update(lead.id, body);
@@ -67,45 +68,38 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
       open={open}
       wide
       title={mode === "edit" ? "Edit lead" : "New lead"}
-      description="Capture the person, their company and who owns the follow-up."
+      description="Capture lead details and the initial discovery discussion."
       submitLabel={mode === "edit" ? "Save changes" : "Create lead"}
       onClose={onClose}
       onSubmit={submit}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="First name" required>
-          <Input name="first_name" defaultValue={raw.first_name ?? ""} required autoFocus />
-        </Field>
-        <Field label="Last name">
-          <Input name="last_name" defaultValue={raw.last_name ?? ""} />
+        <Field label="Full name" required>
+          <Input
+            name="full_name"
+            defaultValue={[raw.first_name, raw.last_name].filter(Boolean).join(" ")}
+            required
+            autoFocus
+          />
         </Field>
         <Field label="Email">
           <Input type="email" name="email" defaultValue={raw.email ?? ""} />
         </Field>
-        <Field label="Phone">
-          <Input name="phone" defaultValue={raw.phone ?? ""} />
-        </Field>
-        <Field label="WhatsApp">
+        <Field label="WhatsApp number">
           <Input name="whatsapp" defaultValue={raw.whatsapp ?? ""} />
         </Field>
-        <Field label="Company">
+        <Field label="Company name">
           <Input name="company" defaultValue={raw.company ?? ""} />
-        </Field>
-        <Field label="Amount (₹)" hint="Expected opportunity value">
-          <Input
-            name="amount"
-            type="number"
-            min="0"
-            step="0.01"
-            defaultValue={raw.amount ?? ""}
-            placeholder="0"
-          />
         </Field>
         <Field label="Website">
           <Input name="website" defaultValue={raw.website ?? ""} />
         </Field>
         <Field label="Source">
-          <Select name="source_id" defaultValue={raw.source_id ?? ""}>
+          <Select
+            name="source_id"
+            value={sourceId}
+            onChange={(event) => setSourceId(event.target.value)}
+          >
             <option value="">Not set</option>
             {sources.map((s) => (
               <option key={s.id} value={s.id}>
@@ -114,6 +108,11 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
             ))}
           </Select>
         </Field>
+        {needsMiddlemanName ? (
+          <Field label="Middleman name" required>
+            <Input name="middleman_name" defaultValue={raw.middleman_name ?? ""} required />
+          </Field>
+        ) : null}
         <Field label="Status">
           <Select name="status" defaultValue={initialStatus}>
             {STATUSES.map((s) => (
@@ -123,35 +122,24 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
             ))}
           </Select>
         </Field>
-        <Field label="Engagement status">
-          <Select name="engagement_status" defaultValue={raw.engagement_status ?? "LEAD_PROGRESS"}>
-            {ENGAGEMENT_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status.replace(/_/g, " ")}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Temperature" hint="Leave on auto to derive from lead details">
-          <Select name="temperature" defaultValue={raw.temperature ?? "AUTO"}>
-            <option value="AUTO">Auto</option>
-            <option value="HOT">Hot</option>
-            <option value="WARM">Warm</option>
-            <option value="COLD">Cold</option>
-          </Select>
-        </Field>
-        <Field label="Assign to" hint="Sales manager or sales person">
-          <Select name="assigned_to" defaultValue={initialOwner}>
-            <option value="">Unassigned</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} · {u.role}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Notes" className="sm:col-span-2">
-          <Textarea name="notes" defaultValue={raw.notes ?? ""} placeholder="Context, budget, next step…" />
+        {mode === "create" && isAdmin ? (
+          <Field label="Assigned to">
+            <Select name="assigned_to" defaultValue={raw.assigned_to ?? ""}>
+              <option value="">Unassigned</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} · {u.role}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        <Field label="First call discussion" className="sm:col-span-2">
+          <Textarea
+            name="first_call_notes"
+            defaultValue={raw.first_call_notes ?? ""}
+            placeholder="Summary of the initial discovery call…"
+          />
         </Field>
       </div>
     </FormModal>
@@ -211,6 +199,7 @@ export default function Leads() {
     }
   }, [params, setParams]);
 
+  const isAdmin = String(user?.role ?? "").toUpperCase().replace(/\s+/g, "_") === "ADMIN";
   const assignable = users.filter((u) =>
     ["SALES_PERSON", "SALES_MANAGER"].includes(String(u.role).toUpperCase().replace(/\s+/g, "_"))
   );
@@ -286,13 +275,15 @@ export default function Leads() {
         </GhostButton>
       </div>
 
-      <BulkBar
-        count={sel.selected.length}
-        users={assignable}
-        noun="lead"
-        onAssign={bulkAssign}
-        onClear={sel.clear}
-      />
+      {isAdmin ? (
+        <BulkBar
+          count={sel.selected.length}
+          users={assignable}
+          noun="lead"
+          onAssign={bulkAssign}
+          onClear={sel.clear}
+        />
+      ) : null}
 
       <TableShell>
         <thead>
@@ -366,7 +357,7 @@ export default function Leads() {
                   )}
                 </Td>
                 <Td onClick={(e) => e.stopPropagation()}>
-                  {l.owner === "Unassigned" ? (
+                  {isAdmin && l.owner === "Unassigned" ? (
                     <button onClick={() => setAssign(l)}>
                       <Chip tone="warning">Unassigned</Chip>
                     </button>
@@ -380,7 +371,7 @@ export default function Leads() {
                     items={[
                       { label: "Open lead", onSelect: () => navigate(`/leads/${l.id}`) },
                       { label: "Edit lead", onSelect: () => setForm({ mode: "edit", lead: l }) },
-                      { label: "Change assignment", onSelect: () => setAssign(l) },
+                      ...(isAdmin ? [{ label: "Change assignment", onSelect: () => setAssign(l) }] : []),
                       { label: "Delete lead", danger: true, onSelect: () => setRemove(l) }
                     ]}
                   />
@@ -400,12 +391,14 @@ export default function Leads() {
         currentUser={user}
         onClose={() => setForm(null)}
       />
-      <AssignModal
-        open={Boolean(assign)}
-        lead={assign}
-        users={assignable}
-        onClose={() => setAssign(null)}
-      />
+      {isAdmin ? (
+        <AssignModal
+          open={Boolean(assign)}
+          lead={assign}
+          users={assignable}
+          onClose={() => setAssign(null)}
+        />
+      ) : null}
       <ConfirmModal
         open={Boolean(remove)}
         title="Delete lead"

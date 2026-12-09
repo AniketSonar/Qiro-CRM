@@ -71,7 +71,7 @@ export function FollowUpForm({ open, mode, row, lookups, onClose }) {
             ))}
           </Select>
         </Field>
-        <Field label="Channel" required>
+        <Field label="Type" required>
           <Select name="follow_up_type" defaultValue={raw.follow_up_type ?? "CALL"}>
             {TYPES.map((t) => (
               <option key={t} value={t}>
@@ -171,6 +171,7 @@ function InlineFollowUpInfo({ row, lead }) {
         ))}
       </dl>
       <div className="mt-4 grid gap-2 border-t border-border pt-3 text-sm sm:grid-cols-2">
+        <p className="sm:col-span-2"><span className="font-semibold">First call discussion:</span> {row.firstCallNotes || raw.first_call_notes || "—"}</p>
         <p><span className="font-semibold">Outcome:</span> {row.outcome}</p>
         <p><span className="font-semibold">Due:</span> {row.due}</p>
         <p><span className="font-semibold">Notes:</span> {row.note}</p>
@@ -259,17 +260,16 @@ export default function FollowUps() {
               onChange={sel.toggleAll}
             />
             <Th>Lead</Th>
-            <Th>Channel</Th>
+            <Th>Type</Th>
             <Th>Purpose</Th>
             <Th>Due</Th>
-            <Th>Assigned to</Th>
             <Th>Status</Th>
             <Th />
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 ? (
-            <EmptyRow colSpan={8} message={loading ? "Loading follow-ups…" : "Nothing in this view"} />
+            <EmptyRow colSpan={7} message={loading ? "Loading follow-ups…" : "Nothing in this view"} />
           ) : (
             rows.map((f) => {
               const Icon = channelIcon[f.channel] ?? Phone;
@@ -303,7 +303,6 @@ export default function FollowUps() {
                   </Td>
                   <Td className="text-muted-foreground">{f.note}</Td>
                   <Td className="numeric text-sm">{f.due}</Td>
-                  <Td className="text-sm">{f.owner}</Td>
                   <Td>
                     <Chip tone={statusTone(f.status)} dot>
                       {f.status}
@@ -326,7 +325,7 @@ export default function FollowUps() {
                 </tr>
                 {expandedFollowUp === f.id ? (
                   <tr key={`${f.id}-follow-up-info`}>
-                    <td colSpan={8} className="p-0">
+                    <td colSpan={7} className="p-0">
                       <InlineFollowUpInfo row={f} lead={leadForFollowUp(f)} />
                     </td>
                   </tr>

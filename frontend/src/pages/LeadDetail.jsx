@@ -101,34 +101,34 @@ function LeadInfoForm({ open, lead, sources, onClose }) {
       open={open}
       wide
       title="Edit lead information"
-      description="Update the lead details and opportunity value."
+      description="Update contact details and the initial discovery discussion."
       submitLabel="Save changes"
       onClose={onClose}
       onSubmit={async (fd) => {
         const body = formValues(fd);
-        if (body.amount) body.amount = Number(body.amount);
         if (body.source_id) body.source_id = Number(body.source_id);
         await crud.leads.update(lead.id, body);
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="First name" required>
-          <Input name="first_name" required defaultValue={lead?.first_name ?? ""} />
-        </Field>
-        <Field label="Last name">
-          <Input name="last_name" defaultValue={lead?.last_name ?? ""} />
+        <Field label="Full name" required>
+          <Input
+            name="full_name"
+            required
+            defaultValue={[lead?.first_name, lead?.last_name].filter(Boolean).join(" ")}
+          />
         </Field>
         <Field label="Email">
           <Input type="email" name="email" defaultValue={lead?.email ?? ""} />
         </Field>
-        <Field label="Phone">
-          <Input name="phone" defaultValue={lead?.phone ?? ""} />
+        <Field label="WhatsApp number">
+          <Input name="whatsapp" defaultValue={lead?.whatsapp ?? ""} />
         </Field>
         <Field label="Company">
           <Input name="company" defaultValue={lead?.company ?? ""} />
         </Field>
-        <Field label="Amount (₹)">
-          <Input type="number" min="0" step="0.01" name="amount" defaultValue={lead?.amount ?? ""} readOnly />
+        <Field label="Website">
+          <Input name="website" defaultValue={lead?.website ?? ""} />
         </Field>
         <Field label="Source">
           <Select name="source_id" defaultValue={lead?.source_id ?? ""}>
@@ -140,8 +140,11 @@ function LeadInfoForm({ open, lead, sources, onClose }) {
             ))}
           </Select>
         </Field>
-        <Field label="Notes" className="sm:col-span-2">
-          <Textarea name="notes" defaultValue={lead?.notes ?? ""} />
+        <Field label="Middleman name">
+          <Input name="middleman_name" defaultValue={lead?.middleman_name ?? ""} />
+        </Field>
+        <Field label="First call discussion" className="sm:col-span-2">
+          <Textarea name="first_call_notes" defaultValue={lead?.first_call_notes ?? ""} />
         </Field>
       </div>
     </FormModal>
@@ -392,6 +395,11 @@ function TouchCard({ row, onComplete, onCancel, onEdit }) {
             </Chip>
           </p>
           {row.notes ? <p className="mt-2 text-sm">{row.notes}</p> : null}
+          {row.first_call_notes ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">First call discussion:</span> {row.first_call_notes}
+            </p>
+          ) : null}
           {row.outcome ? (
             <p className="mt-1 text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">Outcome:</span> {row.outcome}
@@ -594,10 +602,11 @@ export default function LeadDetail() {
           <dl className="grid flex-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               { label: "Email", value: lead.email || "—", icon: Mail },
-              { label: "Phone", value: lead.phone || "—", icon: Phone },
+              { label: "WhatsApp", value: lead.whatsapp || "—", icon: Phone },
               { label: "Company", value: lead.company || "—", icon: Building2 },
-              { label: "Amount", value: currency(lead.amount ?? 0), icon: Building2 },
+              { label: "Website", value: lead.website || "—", icon: Globe },
               { label: "Source", value: lead.source || "Direct", icon: Globe },
+              { label: "Middleman", value: lead.middleman_name || "—", icon: User2 },
               { label: "Assigned to", value: lead.assigned_user || "Unassigned", icon: User2 },
               {
                 label: "Stage",
@@ -625,6 +634,12 @@ export default function LeadDetail() {
             ))}
           </dl>
         </div>
+        {lead.first_call_notes ? (
+          <div className="mt-5 rounded-xl border border-border bg-muted/30 p-4">
+            <h3 className="text-sm font-bold">First call discussion</h3>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{lead.first_call_notes}</p>
+          </div>
+        ) : null}
         {lead.notes ? (
           <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground">
             {lead.notes}

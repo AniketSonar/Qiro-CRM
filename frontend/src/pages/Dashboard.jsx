@@ -378,14 +378,14 @@ export default function Dashboard() {
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Panel
-    title="Revenue momentum"
-    description="Deal done vs open pipeline, in ₹ crore"
+    title="Collected revenue & pipeline"
+    description="Payments received and open pipeline, in ₹ lakh"
     action={<div className="flex items-center gap-3 text-xs font-semibold">
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="size-2 rounded-full bg-chart-1" /> Pipeline
+                <span className="size-2 rounded-full bg-chart-1" /> Open pipeline
               </span>
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="size-2 rounded-full bg-chart-3" /> Deal done
+                <span className="size-2 rounded-full bg-chart-3" /> Collected
               </span>
             </div>}
     bodyClassName="pl-1 pr-3"
